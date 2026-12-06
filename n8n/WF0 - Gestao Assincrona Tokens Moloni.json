@@ -1,0 +1,195 @@
+{
+  "id": "QgESRvvhjo90HdmE",
+  "name": "WF0 - Gestao Assincrona Tokens Moloni",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 45
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1eab0cf0-3d05-4730-85ad-b6e99698f623",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "path": "renovar-moloni",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        16,
+        -160
+      ],
+      "id": "db21097d-8a3a-4ab1-96fc-9c9366402ec6",
+      "name": "Webhook",
+      "webhookId": "e574427b-de81-476f-930c-438567f1287e"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "config_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "servico",
+              "keyValue": "moloni"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -96
+      ],
+      "id": "849cb9fd-b8d7-4bde-9c1a-02df7d803cb9",
+      "name": "Get a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/grant/?grant_type=refresh_token&client_id={{ encodeURIComponent($json.client_id) }}&client_secret={{ encodeURIComponent($json.client_secret) }}&refresh_token={{ encodeURIComponent($json.refresh_token) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        512,
+        -96
+      ],
+      "id": "0e6142e1-9da7-4ec3-b31b-5e1cbe4a89d0",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "config_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "servico",
+              "condition": "eq",
+              "keyValue": "moloni"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "access_token",
+              "fieldValue": "={{ $json.access_token }}"
+            },
+            {
+              "fieldId": "refresh_token",
+              "fieldValue": "={{ $json.refresh_token }}"
+            },
+            {
+              "fieldId": "atualizado_em",
+              "fieldValue": "={{ $now }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -96
+      ],
+      "id": "0b1f6c24-40ee-46c0-9e9c-cb3abfd4eef1",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "activeVersionId": "900f6182-a45b-4c7c-9377-cfe8f9f4039d",
+  "versionCounter": 45,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Version 900f6182",
+    "description": ""
+  },
+  "pinData": {}
+}
