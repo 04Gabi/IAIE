@@ -17,7 +17,22 @@ export const app = express();
 app.use(cors({ origin: config.corsOrigins }));
 app.use(express.json({ limit: "1mb" }));
 
-app.get("/api/health", (_req, res) => {
+// Página de entrada: a API não tem interface, só rotas em /api/...
+app.get(["/", "/api"], (_req, res) => {
+  res.json({
+    servico: "Tutti Pet API",
+    mensagem: "Backend a funcionar. Esta API não tem páginas; o site é o frontend (http://localhost:5173).",
+    exemplos: {
+      estado: "/api/health",
+      catalogo: "/api/catalog",
+      categorias: "/api/catalog/categorias",
+      servicos: "/api/catalog?tipo=servico",
+    },
+    documentacao: "backend/README.md",
+  });
+});
+
+app.get("/api/health",(_req, res) => {
   res.json({ status: "ok", servico: "tuttipet-backend", pagamentos: modoPagamento, n8n: config.n8n.webhookUrl });
 });
 

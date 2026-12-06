@@ -29,6 +29,19 @@ React (Vite :5173) ──HTTP──▶ API Express (:4000) ──▶ Supabase (P
    `insert into "Perfil"(user_id, role) values ('<uuid do utilizador>', 'admin');`.
    A partir daí, o admin cria funcionários/gestores com `POST /api/admin/users`.
 
+## Dados e contas de teste
+
+```powershell
+cd backend
+node scripts/teste.mjs dados          # categorias, produtos, stock, serviços, funcionários
+node scripts/teste.mjs contas         # admin/gestor/funcionário/cliente @tuttipet.test
+node scripts/teste.mjs apagar-contas  # apaga as contas e o que o cliente de teste criou
+node scripts/teste.mjs apagar-dados   # apaga os dados de teste
+```
+
+As passwords ficam em `backend/.contas-teste.local.json` (ignorado pelo git).
+Os registos de teste têm IDs começados por `7e570000`, por isso podem ser apagados sem tocar em dados reais.
+
 ## Autenticação
 
 Supabase Auth. O login devolve `access_token`; o frontend envia-o em todos os pedidos:
