@@ -1,0 +1,418 @@
+{
+  "id": "xnRYB2e9zqTRUsE5",
+  "name": "WF1 - Registo e Sincronizacao Cliente",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const dados = $input.first().json.body || $input.first().json;\nconst nif = String(dados.nif || '').trim();\n\nfunction validarNIF(nif) {\n  if (!/^\\d{9}$/.test(nif)) return false;\n  const primeiro = parseInt(nif[0], 10);\n  if (![1, 2, 3, 5, 6, 8, 9].includes(primeiro)) return false;\n  let soma = 0;\n  for (let i = 0; i < 8; i++) soma += parseInt(nif[i], 10) * (9 - i);\n  const resto = soma % 11;\n  const digitoControlo = resto < 2 ? 0 : 11 - resto;\n  return digitoControlo === parseInt(nif[8], 10);\n}\n\nif (!validarNIF(nif)) {\n  throw new Error(`NIF inválido (${nif}). Verifica os 9 dígitos.`);\n}\n\nreturn [{ json: dados }];"
+      },
+      "id": "655866b3-561f-470a-b8c1-ad3b857bb238",
+      "name": "Validar NIF",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "config_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "servico",
+              "keyValue": "moloni"
+            }
+          ]
+        }
+      },
+      "id": "e6e152ad-a45c-4688-a43e-62151b1d5a71",
+      "name": "Obter Token Moloni",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        144
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/customers/insert/?access_token={{ $json.access_token }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "vat",
+              "value": "={{ $('Validar NIF').item.json.nif }}"
+            },
+            {
+              "name": "number",
+              "value": "={{ $('Validar NIF').item.json.nif }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Validar NIF').item.json.nome }}"
+            },
+            {
+              "name": "language_id",
+              "value": "1"
+            },
+            {
+              "name": "address",
+              "value": "={{ $('Validar NIF').item.json.morada }}"
+            },
+            {
+              "name": "zip_code",
+              "value": "={{ $('Validar NIF').item.json.codigo_postal || '4800-000' }}"
+            },
+            {
+              "name": "city",
+              "value": "={{ $('Validar NIF').item.json.cidade || 'Guimarães' }}"
+            },
+            {
+              "name": "country_id",
+              "value": "1"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Validar NIF').item.json.email }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $('Validar NIF').item.json.telemovel }}"
+            },
+            {
+              "name": "maturity_date_id",
+              "value": "0"
+            },
+            {
+              "name": "payment_method_id",
+              "value": "0"
+            },
+            {
+              "name": "salesman_id",
+              "value": "0"
+            },
+            {
+              "name": "payment_day",
+              "value": "0"
+            },
+            {
+              "name": "discount",
+              "value": "0"
+            },
+            {
+              "name": "credit_limit",
+              "value": "0"
+            },
+            {
+              "name": "delivery_method_id",
+              "value": "0"
+            },
+            {
+              "name": "field_notes",
+              "value": "Cliente sincronizado via TuttiPet"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "763dcb3c-4d40-49c8-827c-4189160bcff8",
+      "name": "Criar Cliente Moloni",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner?$top=1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "Fetch"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "484e79f6-245b-4cdf-8ab0-eb16114d62e7",
+      "name": "SAP - Obter CSRF Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        144
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"BusinessPartnerCategory\": \"1\",\n  \"FirstName\": \"{{ $('Validar NIF').item.json.nome.split(' ')[0] }}\",\n  \"LastName\": \"{{ $('Validar NIF').item.json.nome.split(' ').slice(1).join(' ') || 'TuttiPet' }}\",\n  \"SearchTerm1\": \"PETSHOP\",\n  \"to_BusinessPartnerRole\": {\n    \"results\": [\n      {\n        \"BusinessPartnerRole\": \"FLCU01\"\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "d66baee2-12df-4b7e-b031-015976a4e7b1",
+      "name": "SAP - Criar Business Partner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        144
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "Cliente",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "cliente_id",
+              "fieldValue": "={{ $('Validar NIF').item.json.cliente_id }}"
+            },
+            {
+              "fieldId": "nome",
+              "fieldValue": "={{ $('Validar NIF').item.json.nome }}"
+            },
+            {
+              "fieldId": "nif",
+              "fieldValue": "={{ $('Validar NIF').item.json.nif }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $('Validar NIF').item.json.email }}"
+            },
+            {
+              "fieldId": "morada",
+              "fieldValue": "={{ $('Validar NIF').item.json.morada }}"
+            },
+            {
+              "fieldId": "telemovel",
+              "fieldValue": "={{ $('Validar NIF').item.json.telemovel }}"
+            },
+            {
+              "fieldId": "moloni_customer_id",
+              "fieldValue": "={{ $('Criar Cliente Moloni').item.json.customer_id }}"
+            },
+            {
+              "fieldId": "sap_bp_id",
+              "fieldValue": "={{ $('SAP - Criar Business Partner').item.json.d.BusinessPartner || $('SAP - Criar Business Partner').item.json.d.DraftUUID }}"
+            }
+          ]
+        }
+      },
+      "id": "4e623705-ff36-41ba-92d4-54b193e85f89",
+      "name": "Gravar Cliente Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        752,
+        144
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"sucesso\",\n  \"mensagem\": \"Cliente registado e sincronizado no Moloni, SAP S/4HANA e Supabase.\",\n  \"moloni_customer_id\": \"{{ $('Criar Cliente Moloni').item.json.customer_id }}\",\n  \"sap_bp_id\": \"{{ $('SAP - Criar Business Partner').item.json.d.BusinessPartner || $('SAP - Criar Business Partner').item.json.d.DraftUUID }}\"\n}",
+        "options": {}
+      },
+      "id": "3a9a726c-1e0a-4a3d-ae9c-f1eb943bab74",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "registar-cliente",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a61230d6-1928-47a1-a20a-7904d14bdbab",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        144
+      ],
+      "webhookId": "39708399-64c3-4379-94c2-8e1fda0ccbfc"
+    }
+  ],
+  "connections": {
+    "Validar NIF": {
+      "main": [
+        [
+          {
+            "node": "Obter Token Moloni",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obter Token Moloni": {
+      "main": [
+        [
+          {
+            "node": "Criar Cliente Moloni",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Cliente Moloni": {
+      "main": [
+        [
+          {
+            "node": "SAP - Obter CSRF Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Obter CSRF Token": {
+      "main": [
+        [
+          {
+            "node": "SAP - Criar Business Partner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Criar Business Partner": {
+      "main": [
+        [
+          {
+            "node": "Gravar Cliente Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar Cliente Supabase": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Validar NIF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "activeVersionId": "0dd28e37-d692-413f-919d-29742e717acb",
+  "versionCounter": 16,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Version 0dd28e37",
+    "description": ""
+  },
+  "pinData": {}
+}

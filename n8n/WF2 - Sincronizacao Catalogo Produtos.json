@@ -1,0 +1,550 @@
+{
+  "id": "H7jVjd0RbVsoRWfn",
+  "name": "WF2 - Sincronizacao Catalogo Produtos",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "6fda972e-7f4e-4adf-8358-fa526ae77648",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -576,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "path": "sincronizar-catalogo",
+        "options": {}
+      },
+      "id": "46ad3a22-e4f9-4cae-a061-bb865b8715e4",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        -112
+      ],
+      "webhookId": "101228bf-0706-4ccc-ad7b-4337198502fc"
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/ServiceCollection?$filter=substringof('PRODUCT',TechnicalServiceName) or substringof('MATERIAL',TechnicalServiceName)&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ca889283-23c0-4ef7-be27-49afe6f85574",
+      "name": "SAP - Listar Produtos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -336,
+        -16
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const resultados = $input.first().json.d?.results || [];\n\nif (resultados.length === 0) {\n  return [];\n}\n\nreturn resultados.map(prod => {\n  const descricoes = prod.to_Description?.results || [];\n  const descPT = descricoes.find(d => d.Language === 'PT') || descricoes.find(d => d.Language === 'EN') || descricoes[0];\n  \n  return {\n    json: {\n      referencia: String(prod.Product || '').trim(),\n      nome: descPT?.ProductDescription || prod.Product || 'Artigo TuttiPet',\n      preco: Number(prod.StandardPrice || 15.00),\n      stock_minimo: 5\n    }\n  };\n});"
+      },
+      "id": "bf8b9657-e00d-49d0-8db0-cdc4a569aeef",
+      "name": "Normalizar Produtos SAP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "config_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "servico",
+              "keyValue": "moloni"
+            }
+          ]
+        }
+      },
+      "id": "d0328ac3-32b6-4a90-8c93-c6cf92a0e0ae",
+      "name": "Obter Token Moloni",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -16
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/getByReference/?access_token={{ $json.access_token }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "reference",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "486776fe-9476-4da5-8d5d-43604c7f3ac4",
+      "name": "Moloni - Verificar Referencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        320,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-existe-moloni",
+              "leftValue": "={{ $json.product_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1a5d01f-e6be-436b-a5ad-3033fc2835e1",
+      "name": "Produto Existe no Moloni?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        544,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/update/?access_token={{ $('Obter Token Moloni').item.json.access_token }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "product_id",
+              "value": "={{ $json.product_id }}"
+            },
+            {
+              "name": "category_id",
+              "value": "10628433"
+            },
+            {
+              "name": "type",
+              "value": "2"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "name": "summary",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "name": "reference",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+            },
+            {
+              "name": "price",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+            },
+            {
+              "name": "unit_id",
+              "value": "3807513"
+            },
+            {
+              "name": "has_stock",
+              "value": "0"
+            },
+            {
+              "name": "taxes[0][tax_id]",
+              "value": "3929208"
+            },
+            {
+              "name": "taxes[0][value]",
+              "value": "23"
+            },
+            {
+              "name": "taxes[0][order]",
+              "value": "1"
+            },
+            {
+              "name": "taxes[0][cumulative]",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dd3c7a66-0d22-4e39-8035-dc293e377243",
+      "name": "Moloni - Atualizar Artigo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/insert/?access_token={{ $('Obter Token Moloni').item.json.access_token }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "category_id",
+              "value": "10628433"
+            },
+            {
+              "name": "type",
+              "value": "2"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "name": "summary",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "name": "reference",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+            },
+            {
+              "name": "price",
+              "value": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+            },
+            {
+              "name": "unit_id",
+              "value": "3807513"
+            },
+            {
+              "name": "has_stock",
+              "value": "0"
+            },
+            {
+              "name": "taxes[0][tax_id]",
+              "value": "3929208"
+            },
+            {
+              "name": "taxes[0][value]",
+              "value": "23"
+            },
+            {
+              "name": "taxes[0][order]",
+              "value": "1"
+            },
+            {
+              "name": "taxes[0][cumulative]",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0c9ef001-19a6-4146-9a49-94745fe017a6",
+      "name": "Moloni - Criar Artigo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "Produto",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "referencia",
+              "condition": "eq",
+              "keyValue": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "nome",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "fieldId": "preco",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+            },
+            {
+              "fieldId": "stock_minimo",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.stock_minimo }}"
+            },
+            {
+              "fieldId": "moloni_product_id",
+              "fieldValue": "={{ String($('Moloni - Verificar Referencia').item.json.product_id) }}"
+            }
+          ]
+        }
+      },
+      "id": "fffb4c7c-15a3-4126-8d6c-f4b8beeb6cf1",
+      "name": "Update Produto Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -112
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "Produto",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "nome",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+            },
+            {
+              "fieldId": "referencia",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+            },
+            {
+              "fieldId": "preco",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+            },
+            {
+              "fieldId": "stock_minimo",
+              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.stock_minimo }}"
+            },
+            {
+              "fieldId": "moloni_product_id",
+              "fieldValue": "={{ String($json.product_id) }}"
+            }
+          ]
+        }
+      },
+      "id": "e50473c9-7b6e-4101-8f77-2aa7404532ad",
+      "name": "Criar Produto Supabase",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        112
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "SAP - Listar Produtos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "SAP - Listar Produtos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Listar Produtos": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Produtos SAP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Produtos SAP": {
+      "main": [
+        [
+          {
+            "node": "Obter Token Moloni",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obter Token Moloni": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Verificar Referencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Verificar Referencia": {
+      "main": [
+        [
+          {
+            "node": "Produto Existe no Moloni?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Produto Existe no Moloni?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Atualizar Artigo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Moloni - Criar Artigo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Atualizar Artigo": {
+      "main": [
+        [
+          {
+            "node": "Update Produto Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Criar Artigo": {
+      "main": [
+        [
+          {
+            "node": "Criar Produto Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "activeVersionId": "056ccf8c-f97d-45fe-9b19-f35f4780d567",
+  "versionCounter": 15,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": "Version 056ccf8c",
+    "description": ""
+  },
+  "pinData": {}
+}
