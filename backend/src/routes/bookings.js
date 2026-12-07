@@ -1,4 +1,4 @@
-// Marcações de pet sitting (UC2.1, UC2.3 cancelamento, UC3.2 estado)
+// Marcações de pet sitting (UC2.2, UC2.4 FA01 cancelamento, UC3.2 estado)
 import { Router } from "express";
 import { config } from "../config.js";
 import { db } from "../lib/supabase.js";

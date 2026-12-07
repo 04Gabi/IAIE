@@ -1,4 +1,4 @@
-// Carrinho, pagamento e faturação (UC2.2)
+// Carrinho, pagamento e faturação (UC2.3)
 import { Router } from "express";
 import { config } from "../config.js";
 import { db } from "../lib/supabase.js";

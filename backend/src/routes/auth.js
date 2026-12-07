@@ -1,4 +1,4 @@
-// Módulo 1 - Registo e autenticação (UC1.1)
+// Módulo 1 - Registo e autenticação (UC1.1 registo, UC1.2 login)
 import { Router } from "express";
 import { authClient, db } from "../lib/supabase.js";
 import { badRequest, check, conflict, requireFields, unauthorized } from "../lib/errors.js";

@@ -53,19 +53,19 @@ Hierarquia: admin ⊃ gestor ⊃ funcionário. Clientes só veem os seus dados.
 | Método | Rota | Quem | Caso de uso |
 |---|---|---|---|
 | POST | `/api/auth/signup` | público | UC1.1 registo: valida NIF → Auth → **WF1** (Moloni + SAP + `Cliente`) → `Perfil` |
-| POST | `/api/auth/signin` · `/refresh` | público | login / renovar sessão |
+| POST | `/api/auth/signin` · `/refresh` | público | UC1.2 login / renovar sessão |
 | GET | `/api/auth/me` | autenticado | perfil atual |
-| GET | `/api/catalog?tipo=&categoria=&q=&ordem=preco_asc` | público | UC1.2 catálogo (produtos + serviços, `esgotado`, preço com IVA) |
+| GET | `/api/catalog?tipo=&categoria=&q=&ordem=preco_asc` | público | UC2.1 catálogo (produtos + serviços, `esgotado`, preço com IVA) |
 | GET | `/api/catalog/categorias` · `/produtos/:id` · `/servicos/:id` | público | detalhes |
-| GET | `/api/bookings/availability?data_hora=&duracao_horas=` | autenticado | UC2.1 vagas + alternativas |
-| POST | `/api/bookings` | cliente | UC2.1 reserva com funcionário alocado (expira em 15 min se não for paga) |
+| GET | `/api/bookings/availability?data_hora=&duracao_horas=` | autenticado | UC2.2 vagas + alternativas |
+| POST | `/api/bookings` | cliente | UC2.2 reserva com funcionário alocado (expira em 15 min se não for paga) |
 | GET | `/api/bookings/:id` | dono/func./gestor | detalhe |
-| PATCH | `/api/bookings/:id/cancel` | cliente | UC2.3 cancelar (até 24h antes) |
+| PATCH | `/api/bookings/:id/cancel` | cliente | UC2.4 cancelar (até 24h antes) |
 | PATCH | `/api/bookings/:id/status` | funcionário | UC3.2 `confirmada → em_curso → concluida` |
 | POST | `/api/checkout/quote` | cliente | resumo do carrinho com IVA |
-| POST | `/api/checkout` | cliente | UC2.2 cria pagamento (Stripe ou simulado) + `Fatura` pendente |
+| POST | `/api/checkout` | cliente | UC2.3 cria pagamento (Stripe ou simulado) + `Fatura` pendente |
 | POST | `/api/checkout/confirm` | cliente | verifica pagamento → baixa stock → confirma marcações → **WF3** Fatura-Recibo |
-| GET | `/api/client/history` | cliente | UC2.3 marcações + faturas |
+| GET | `/api/client/history` | cliente | UC2.4 marcações + faturas |
 | PATCH | `/api/client/profile` | cliente | morada / telemóvel |
 | GET | `/api/invoices/:id/pdf` | dono/gestor | link do PDF no Moloni |
 | GET | `/api/staff/schedule?de=&ate=` | funcionário | UC3.1 agenda |

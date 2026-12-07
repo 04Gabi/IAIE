@@ -1,4 +1,4 @@
-// Módulo 2 - Catálogo público (UC1.2)
+// Módulo 2 - Catálogo público (UC2.1)
 import { Router } from "express";
 import { db } from "../lib/supabase.js";
 import { check, notFound } from "../lib/errors.js";

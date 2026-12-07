@@ -1,4 +1,4 @@
-// Área pessoal do cliente (UC2.3): histórico e PDF das faturas
+// Área pessoal do cliente (UC2.4): histórico e PDF das faturas
 import { Router } from "express";
 import { db } from "../lib/supabase.js";
 import { check, conflict, forbidden, notFound } from "../lib/errors.js";
