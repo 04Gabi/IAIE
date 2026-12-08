@@ -1,0 +1,511 @@
+/* Página inicial TuttiPet: secções. Valores retirados do Figma (Homepage · Desktop 1440). */
+
+/* ---------- Secções ---------- */
+
+.seccao {
+  max-width: var(--largura-max);
+  margin: 0 auto;
+  padding: 56px var(--margem) 0;
+}
+
+.seccao--beneficios {
+  padding-top: 24px;
+}
+
+.seccao--gap {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.seccao--categorias {
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+}
+
+.seccao--ultima {
+  padding-bottom: 72px;
+}
+
+.titulo-seccao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.titulo-seccao h2 {
+  font-weight: 800;
+  font-size: 32px;
+}
+
+.titulo-seccao__sub {
+  margin-top: 4px !important;
+  font-size: 16px;
+  color: var(--gray600);
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 56px 64px;
+  border-radius: 32px;
+  background: radial-gradient(
+    ellipse 648px 436px at 74% 55%,
+    #40802e 0%,
+    #2f6522 50%,
+    #1f4a17 100%
+  );
+}
+
+.hero__texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  width: 520px;
+}
+
+.hero__titulo {
+  font-weight: 800;
+  font-size: 52px;
+  line-height: 60px;
+  color: var(--white);
+}
+
+.hero__descricao {
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--green100);
+}
+
+.hero__botoes {
+  display: flex;
+  gap: 16px;
+}
+
+/* Espaço reservado à imagem (600×360), que fica por cima com posição absoluta */
+.hero::after {
+  content: "";
+  width: 600px;
+  height: 360px;
+  flex-shrink: 0;
+}
+
+.hero__imagem {
+  position: absolute;
+  right: 0;
+  top: 16px;
+  width: 690px;
+  height: 496.8px;
+  filter: drop-shadow(0 28px 50px rgba(10, 31, 8, 0.3));
+  pointer-events: none;
+}
+
+/* As três camadas ocupam o quadro todo, como no Figma */
+.hero__imagem img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-position: bottom;
+}
+
+/* Benefícios */
+.beneficios {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 32px !important;
+  border-radius: 24px;
+  background: var(--green100);
+}
+
+.beneficio {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.beneficio strong {
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--green900);
+}
+
+.beneficio span {
+  font-size: 14px;
+  color: var(--gray600);
+}
+
+/* PetCare */
+.petcare {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  padding: 48px 56px;
+  border-radius: 32px;
+  background: var(--surface);
+}
+
+.petcare__texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.petcare__titulo {
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 48px;
+}
+
+.petcare__descricao {
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--gray600);
+}
+
+.servicos {
+  display: flex;
+  gap: 16px;
+}
+
+.servico {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 180px;
+  padding: 14px 14px 18px;
+  border-radius: 20px;
+  background: var(--white);
+}
+
+.servico .recorte {
+  width: 152px;
+  height: 110px;
+}
+
+.servico__nome {
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.servico__preco {
+  font-size: 14px;
+  color: var(--gray600);
+}
+
+/* Categorias */
+.categorias {
+  display: flex;
+  gap: 24px;
+}
+
+.categoria {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 16px;
+  height: 342px;
+  padding: 0 20px 24px;
+  border-radius: 28px;
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+
+.categoria:hover {
+  transform: translateY(-3px);
+}
+
+.categoria__img {
+  position: absolute;
+  max-width: none;
+  object-position: bottom;
+}
+
+.categoria__nome {
+  position: relative;
+  font-weight: 800;
+  font-size: 26px;
+}
+
+.categoria__descricao {
+  position: relative;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--gray600);
+}
+
+.categoria--cao {
+  background: radial-gradient(ellipse 256.68px 239.4px at 50% 40%, #fdfdfc 0%, #f7f5ef 100%);
+}
+
+.categoria--cao .categoria__img {
+  left: -6.52%;
+  top: -53px;
+  width: 113.04%;
+  height: 280px;
+  filter: drop-shadow(0 26px 48px rgba(92, 61, 31, 0.15));
+}
+
+.categoria--gato {
+  padding-bottom: 32px; /* no Figma, o texto do "Gato" fica 8px mais acima */
+  background: radial-gradient(ellipse 256.68px 239.4px at 50% 40%, #fffbf6 0%, #fdebd3 100%);
+}
+
+.categoria--gato .categoria__img {
+  left: -4.2%;
+  top: -39.2px;
+  width: 108.41%;
+  height: 259.2px;
+  filter: drop-shadow(0 26px 48px rgba(138, 74, 18, 0.15));
+}
+
+.categoria--outros {
+  flex: 0.978; /* 405px vs 414px no Figma */
+  height: 347px;
+  background: radial-gradient(ellipse 251.1px 242.9px at 50% 40%, #fafcf8 0%, #e6f2de 100%);
+}
+
+.categoria--outros .categoria__img {
+  left: 4.94%;
+  top: 20px;
+  width: 90.12%;
+  height: 208px;
+  filter: drop-shadow(0 26px 48px rgba(31, 74, 23, 0.15));
+}
+
+/* Produtos */
+.separadores {
+  display: flex;
+  gap: 8px;
+}
+
+.produtos {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+/* Promoção */
+.promocao {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 40px 56px;
+  border-radius: 32px;
+  background: radial-gradient(ellipse 583.2px 252px at 74% 50%, #fffaf4 0%, #fdebd3 100%);
+}
+
+.promocao__texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 630px;
+  min-height: 200px;
+}
+
+.promocao__titulo {
+  font-weight: 800;
+  font-size: 38px;
+  line-height: 46px;
+}
+
+.promocao__descricao {
+  font-size: 17px;
+  color: var(--gray600);
+}
+
+.promocao::after {
+  content: "";
+  width: 470px;
+  height: 200px;
+  flex-shrink: 0;
+}
+
+.promocao__imagem {
+  position: absolute;
+  left: 572px;
+  top: -17.87px;
+  width: 700px;
+  height: 297.87px;
+  overflow: hidden;
+  filter: drop-shadow(0 26px 48px rgba(138, 74, 18, 0.16));
+  pointer-events: none;
+}
+
+.promocao__imagem img {
+  position: absolute;
+  max-width: none;
+}
+
+.promocao__img-1 { height: 156.21%; width: 53.25%; left: 41.68%; top: -40.13%; }
+.promocao__img-2 { height: 65.34%; width: 62.3%; left: 2.58%; top: 34.8%; }
+
+/* Marcas */
+.marcas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.marca {
+  display: inline-block;
+  padding: 16px 28px;
+  border: 1px solid var(--gray200);
+  border-radius: 999px;
+  background: var(--white);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--green900);
+  transition: border-color 0.15s;
+}
+
+.marca:hover {
+  border-color: var(--green700);
+}
+
+/* Blog */
+.artigos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.artigo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 329px;
+  padding-bottom: 28px;
+  border: 1px solid var(--gray200);
+  border-radius: 20px;
+  background: var(--white);
+  overflow: hidden;
+}
+
+.artigo .recorte {
+  width: 100%;
+  height: 180px;
+  border-radius: 20px;
+}
+
+.artigo__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 20px 0;
+}
+
+.artigo__titulo {
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.artigo__resumo {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--gray600);
+}
+
+/* ---------- Ecrãs mais pequenos ---------- */
+
+@media (max-width: 1360px) {
+  .hero::after,
+  .hero__imagem,
+  .promocao::after,
+  .promocao__imagem {
+    display: none;
+  }
+
+  .hero__texto,
+  .promocao__texto {
+    width: auto;
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .petcare {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .produtos {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .beneficios {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 800px) {
+  .hero {
+    padding: 40px 24px;
+  }
+
+  .hero__titulo {
+    font-size: 36px;
+    line-height: 42px;
+  }
+
+  .hero__botoes {
+    flex-wrap: wrap;
+  }
+
+  .petcare {
+    padding: 32px 24px;
+  }
+
+  .servicos {
+    overflow-x: auto;
+  }
+
+  .titulo-seccao {
+    flex-wrap: wrap;
+  }
+
+  .titulo-seccao h2 {
+    font-size: 26px;
+  }
+
+  .categorias {
+    flex-direction: column;
+  }
+
+  .categoria {
+    flex: none;
+  }
+
+  .produtos,
+  .artigos {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .produtos,
+  .artigos {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aviso-catalogo {
+  font-size: 15px;
+  color: var(--gray600);
+}

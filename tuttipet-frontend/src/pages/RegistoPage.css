@@ -1,0 +1,199 @@
+/* Registo · Desktop 1440 (Figma 21:2). Usa as peças do LoginPage.css. */
+
+.registo__form {
+  gap: 18px;
+  width: 520px;
+}
+
+.registo__passo2 {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 520px;
+  max-width: 100%;
+}
+
+.registo__progresso {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green700);
+}
+
+.registo__barras {
+  display: flex;
+  gap: 8px;
+}
+
+.registo__barra {
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--gray200);
+}
+
+.registo__barra--feita {
+  background: var(--green700);
+}
+
+.registo__linha {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.registo__linha > .campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.campo__ajuda {
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+.campo__erro {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--red600);
+}
+
+.campo__caixa--erro {
+  border-color: var(--red600);
+}
+
+.campo__caixa select {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 400 16px var(--font-texto);
+  color: var(--ink);
+}
+
+.registo__erro-rgpd {
+  display: block;
+  margin-top: 6px;
+}
+
+.registo__aviso {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--orange100);
+  color: var(--orangedark);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Painel visual verde-claro */
+.registo__painel-visual {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  width: 560px;
+  padding: 56px;
+  background: var(--green100);
+}
+
+.registo__imagem {
+  position: relative;
+  width: 448px;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: radial-gradient(ellipse 268.8px 240px at 50% 45%, #fff7e5, #fce3b8);
+  box-shadow: 0 24px 48px -6px rgba(92, 61, 31, 0.2);
+}
+
+/* Recorte da fotografia igual ao Figma */
+.registo__imagem img {
+  position: absolute;
+  top: -25.05%;
+  left: 7.68%;
+  width: 70.29%;
+  height: 162.28%;
+  max-width: none;
+}
+
+.registo__painel-visual h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--green900);
+}
+
+.registo__seguinte {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registo__seguinte li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gray600);
+}
+
+.registo__seguinte strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: normal;
+  color: var(--green900);
+}
+
+.registo__numero {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--green700);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--white);
+}
+
+.registo__rgpd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+@media (max-width: 1200px) {
+  .registo__painel-visual {
+    width: 42%;
+  }
+
+  .registo__imagem {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 448 / 300;
+  }
+}
+
+@media (max-width: 860px) {
+  .registo__painel-visual {
+    display: none;
+  }
+
+  .registo__linha {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

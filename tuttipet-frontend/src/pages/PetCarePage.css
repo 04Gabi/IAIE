@@ -1,0 +1,424 @@
+/* PetCare – Grooming (Figma 37:4) e Cartão de marcação (39:110) */
+
+.petcare-p {
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
+  max-width: var(--largura-max);
+  margin: 0 auto;
+  padding: 24px var(--margem) 64px;
+}
+
+.petcare-p__conteudo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--gray600);
+}
+
+.petcare-p__conteudo h1 {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: normal;
+  color: var(--ink);
+}
+
+.petcare-p__conteudo h2 {
+  margin-top: 12px;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.petcare-p__sub {
+  margin-top: -10px !important;
+  font-size: 18px;
+}
+
+.petcare-p__tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.petcare-p__tags li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--green100);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green900);
+}
+
+.petcare-p__foto {
+  width: 100%;
+  height: 340px;
+  border-radius: 24px;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.petcare-p__inclui {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.petcare-p__inclui li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.petcare-p__inclui li::before {
+  content: "✓";
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--green700);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--white);
+}
+
+.petcare-p__precos {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--gray200);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 20px;
+  background: var(--white);
+}
+
+.petcare-p__precos th,
+.petcare-p__precos td {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray200);
+  font-size: 15px;
+  text-align: left;
+}
+
+.petcare-p__precos tr:last-child th,
+.petcare-p__precos tr:last-child td {
+  border-bottom: 0;
+}
+
+.petcare-p__precos th {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.petcare-p__precos td:last-child {
+  font-size: 18px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--green700);
+}
+
+.petcare-p__nota,
+.petcare-p__aviso {
+  font-size: 13px;
+}
+
+.petcare-p__faq {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.petcare-p__faq li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.petcare-p__faq strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+/* Cartão de marcação */
+.marcacao {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 18px;
+  width: 440px;
+  padding: 28px;
+  border: 1px solid var(--gray200);
+  border-radius: 28px;
+  background: var(--white);
+  box-shadow: 0 16px 40px -6px rgba(31, 74, 23, 0.1);
+  position: sticky;
+  top: 24px;
+}
+
+.marcacao h2 {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.marcacao hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--gray200);
+}
+
+.marcacao__bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.marcacao__bloco legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--gray600);
+}
+
+.marcacao__nota {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--gray600);
+}
+
+.opcoes-chip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.marcacao .chip {
+  padding: 10px 16px;
+}
+
+.opcoes-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.opcao-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--gray200);
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opcao-radio input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.opcao-radio--ativa {
+  padding: 11px 13px; /* borda de 2px */
+  border: 2px solid var(--green700);
+  background: var(--green100);
+}
+
+.opcao-radio:has(input:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.opcao-radio__radio {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--gray500);
+  border-radius: 9px;
+  background: var(--white);
+}
+
+.opcao-radio--ativa .opcao-radio__radio {
+  background: var(--green700);
+}
+
+.opcao-radio--ativa .opcao-radio__radio::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--white);
+}
+
+.opcao-radio__nome {
+  flex: 1;
+}
+
+.opcao-radio__preco {
+  font-weight: 800;
+  color: var(--green700);
+}
+
+.marcacao__morada {
+  padding: 12px 14px;
+  border: 1px solid var(--gray500);
+  border-radius: 12px;
+  font: 400 15px var(--font-texto);
+  color: var(--ink);
+}
+
+.marcacao__morada:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 1px;
+}
+
+/* Calendário */
+.calendario__mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.calendario__mes button {
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: 700 22px var(--font-texto);
+  color: var(--green700);
+  cursor: pointer;
+}
+
+.calendario__mes button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.calendario table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.calendario th {
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray600);
+}
+
+.calendario td {
+  padding: 2px 0;
+  text-align: center;
+}
+
+.calendario__dia {
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: 19px;
+  background: none;
+  font: 600 14px var(--font-texto);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.calendario__dia:hover:not(:disabled) {
+  background: var(--green100);
+}
+
+.calendario__dia--inativo {
+  color: var(--gray500);
+  cursor: default;
+}
+
+.calendario__dia--hoje {
+  border-color: var(--green700);
+  font-weight: 800;
+}
+
+.calendario__dia--escolhido,
+.calendario__dia--escolhido:hover:not(:disabled) {
+  background: var(--green700);
+  font-weight: 800;
+  color: var(--white);
+}
+
+.calendario__dia:focus-visible,
+.calendario__mes button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 1px;
+}
+
+.marcacao__resumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.marcacao__resumo strong {
+  font-size: 15px;
+}
+
+.marcacao__resumo span {
+  flex-shrink: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--green700);
+}
+
+.marcacao__erro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--red100);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--red600);
+}
+
+@media (max-width: 1100px) {
+  .petcare-p {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .marcacao {
+    position: static;
+    width: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .petcare-p {
+    padding: 20px 20px 48px;
+  }
+
+  .petcare-p__foto {
+    height: 220px;
+  }
+}

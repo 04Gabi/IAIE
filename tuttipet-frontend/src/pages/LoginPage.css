@@ -1,0 +1,342 @@
+/* Início de Sessão · Desktop 1440 (Figma) */
+
+.login {
+  display: flex;
+  min-height: 100vh;
+  font-family: var(--font-texto);
+  color: var(--ink);
+  background: var(--white);
+}
+
+/* ---------- Painel do formulário ---------- */
+
+.login__painel-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 40px 96px;
+}
+
+.login__centro {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 440px;
+  max-width: 100%;
+}
+
+.login__titulo {
+  margin: 0;
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 48px;
+}
+
+.login__intro {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--gray600);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.campo__rotulo {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.campo__caixa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--gray500);
+  border-radius: 12px;
+  background: var(--white);
+}
+
+.campo__caixa:focus-within {
+  border-color: var(--green700);
+  box-shadow: 0 0 0 3px rgba(46, 107, 33, 0.18);
+}
+
+.campo__caixa input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 400 16px var(--font-texto);
+  color: var(--ink);
+}
+
+.campo__caixa input::placeholder {
+  color: var(--gray600);
+}
+
+.campo__mostrar {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 14px var(--font-texto);
+  color: var(--green700);
+  cursor: pointer;
+}
+
+.login__opcoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.caixa-selecao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* Checkbox real, invisível, por baixo da caixa desenhada (continua acessível pelo teclado) */
+.caixa-selecao input {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.caixa-selecao__caixa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--gray500);
+  border-radius: 6px;
+  background: var(--white);
+  font-weight: 700;
+  font-size: 13px;
+  color: transparent;
+}
+
+.caixa-selecao input:checked + .caixa-selecao__caixa {
+  background: var(--green700);
+  color: var(--white);
+}
+
+.caixa-selecao input:focus-visible + .caixa-selecao__caixa {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.login__link {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--green700);
+  text-decoration: none;
+}
+
+.login__link:hover {
+  text-decoration: underline;
+}
+
+.login__erro {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fdecea;
+  color: #8a1c12;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login__botao {
+  width: 100%;
+  padding: 16px 32px;
+  border-radius: 999px;
+  font: 700 16px var(--font-texto);
+  color: var(--ink);
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.login__botao--principal {
+  border: 0;
+  background: var(--orange);
+}
+
+.login__botao--principal:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.login__botao--principal:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.login__botao--contorno {
+  padding: 14px 32px; /* 16px no Figma, menos a borda de 2px */
+  border: 2px solid var(--gray500);
+  background: var(--white);
+}
+
+.login__botao--contorno:hover {
+  background: var(--surface);
+}
+
+.login__botao:focus-visible,
+.login__link:focus-visible,
+.campo__mostrar:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.login__ou {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  color: var(--gray600);
+}
+
+.login__ou span {
+  flex: 1;
+  height: 1px;
+  background: var(--gray200);
+}
+
+.login__registo {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--gray600);
+}
+
+.login__registo .login__link {
+  font-size: 15px;
+}
+
+.login__rodape {
+  margin: 0;
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+/* ---------- Painel visual ---------- */
+
+.login__painel-visual {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  width: 640px;
+  flex-shrink: 0;
+  padding: 56px;
+  background: var(--green900);
+}
+
+.login__imagem {
+  position: relative;
+  width: 528px;
+  height: 380px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 316.8px 361px at 70% 55%, #4d9938 0%, #2e6b21 100%);
+  box-shadow: 0 24px 48px -6px rgba(8, 26, 5, 0.35);
+}
+
+/* As três camadas ocupam o quadro todo, como no Figma */
+.login__imagem img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.login__slogan {
+  margin: 0;
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 40px;
+  color: var(--white);
+}
+
+.login__vantagens {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login__vantagens li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--green100);
+}
+
+.login__vantagens li::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: var(--orange);
+}
+
+/* ---------- Ecrãs mais pequenos ---------- */
+
+@media (max-width: 1200px) {
+  .login__painel-form {
+    padding: 40px 48px;
+  }
+
+  .login__painel-visual {
+    width: 46%;
+  }
+
+  .login__imagem {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 528 / 380;
+  }
+}
+
+@media (max-width: 860px) {
+  .login__painel-visual {
+    display: none;
+  }
+
+  .login__painel-form {
+    padding: 32px 20px;
+  }
+
+  .login__titulo {
+    font-size: 32px;
+    line-height: 40px;
+  }
+}

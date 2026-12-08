@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { GoogleGenAI, Type } from "@google/genai";
 import { supabase } from "./supabaseClient";
+import { useAuth } from "./auth/AuthContext";
+import { temNivel } from "./auth/perfis";
 import tuttiIdle from "./assets/tutti-idle.png";
 import tuttiJump from "./assets/tutti-jump.mp4";
 import "./TuttiChat.css";
@@ -38,8 +40,8 @@ Regras especiais:
 5. Segurança alimentar/saúde: Se o utilizador perguntar sobre alimentos tóxicos (chocolate, uvas, cebola) ou sintomas de doença num animal, responde de forma séria, clara e recomenda contactar imediatamente um veterinário.
 `,
 
-  funcionario: `
-És a Tutti em Modo Gestão, a assistente operacional de backoffice da Tutti Pet para funcionários e gestores.
+  gestao: `
+És a Tutti em Modo Gestão, a assistente operacional de backoffice da Tutti Pet para gestores e administradores.
 Responde sempre em português de Portugal, de forma clara, objetiva, estruturada (podes usar listas curtas) e orientada à tomada de decisão.
 
 PERÍMETRO ESTRITO (Obrigatório):
@@ -57,7 +59,7 @@ const QUICK_REPLIES = {
     "☀️ Tempo em Braga",
     "🍪 Acabaram os biscoitos!",
   ],
-  funcionario: [
+  gestao: [
     "⚠️ Alertas de stock mínimo",
     "🚚 Compras a fornecedores",
     "📦 Stocks por armazém",
@@ -67,7 +69,7 @@ const QUICK_REPLIES = {
 
 const WELCOME_MESSAGES = {
   cliente: "Olá! Sou a Tutti 🐾 Em que posso ajudar o teu patudo hoje?",
-  funcionario:
+  gestao:
     "Olá! Estou em Modo Gestão 📊 Podes perguntar-me por alertas de stock mínimo, armazéns, fornecedores, compras pendentes, faturas ou marcações.",
 };
 
@@ -309,7 +311,15 @@ async function listarServicos(categoria_animal) {
   return { total_encontrados: servicos.length, servicos };
 }
 
-async function consultarFaturaCliente(numero_documento) {
+// Só procura faturas do cliente com sessão iniciada (nunca de outros clientes)
+async function consultarFaturaCliente(numero_documento, clienteId) {
+  if (!clienteId) {
+    return {
+      mensagem:
+        "Para consultar faturas, o cliente tem de iniciar sessão na sua conta TuttiPet.",
+    };
+  }
+
   const { data, error } = await supabase
     .from("Fatura")
     .select(`
@@ -324,6 +334,7 @@ async function consultarFaturaCliente(numero_documento) {
         Produto ( nome )
       )
     `)
+    .eq("cliente_id", clienteId)
     .ilike("numero_documento", `%${numero_documento}%`)
     .limit(3);
 
@@ -521,7 +532,7 @@ async function consultarMarcacoes(estado = "") {
 }
 
 // Router seguro de ferramentas (valida o perfil antes de executar)
-async function executeTool(name, args, role) {
+async function executeTool(name, args, role, clienteId) {
   if (role === "cliente") {
     switch (name) {
       case "pesquisarCatalogo":
@@ -529,7 +540,7 @@ async function executeTool(name, args, role) {
       case "listarServicos":
         return await listarServicos(args.categoria_animal);
       case "consultarFaturaCliente":
-        return await consultarFaturaCliente(args.numero_documento);
+        return await consultarFaturaCliente(args.numero_documento, clienteId);
       case "getWeather":
         return await getWeather(args.city);
       default:
@@ -537,7 +548,7 @@ async function executeTool(name, args, role) {
     }
   }
 
-  if (role === "funcionario") {
+  if (role === "gestao") {
     switch (name) {
       case "analisarStocks":
         return await analisarStocks(args.apenasAbaixoMinimo, args.termoProduto);
@@ -558,11 +569,18 @@ async function executeTool(name, args, role) {
 }
 
 // --- COMPONENTE PRINCIPAL ---
-export default function TuttiChat({ initialRole = "cliente" }) {
+// O modo da Tutti vem do perfil da sessão (não pode ser trocado no chat):
+// gestor e admin -> Modo Gestão (stock mínimo, fornecedores, faturas);
+// cliente, funcionário e visitante -> modo cliente (catálogo e serviços).
+// Os funcionários não veem alertas de stock, tal como na área de gestão.
+export default function TuttiChat() {
+  const { user } = useAuth();
+  const role = temNivel(user?.role, "gestor") ? "gestao" : "cliente";
+  const clienteId = user?.role === "cliente" ? user.cliente_id : null;
+
   const [isOpen, setIsOpen] = useState(false);
-  const [role, setRole] = useState(initialRole);
   const [messages, setMessages] = useState([
-    { sender: "tutti", text: WELCOME_MESSAGES[initialRole] },
+    { sender: "tutti", text: WELCOME_MESSAGES[role] },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -575,12 +593,6 @@ export default function TuttiChat({ initialRole = "cliente" }) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, loading, isOpen]);
-
-  function handleRoleChange(newRole) {
-    if (newRole === role || loading) return;
-    setRole(newRole);
-    setMessages([{ sender: "tutti", text: WELCOME_MESSAGES[newRole] }]);
-  }
 
   async function handleSend(textToSend) {
     const userText = textToSend.trim();
@@ -596,7 +608,7 @@ export default function TuttiChat({ initialRole = "cliente" }) {
       { role: "user", parts: [{ text: userText }] },
     ];
 
-    const activeTools = role === "funcionario" ? EMPLOYEE_TOOLS : CLIENT_TOOLS;
+    const activeTools = role === "gestao" ? EMPLOYEE_TOOLS : CLIENT_TOOLS;
     const activeInstruction = SYSTEM_INSTRUCTIONS[role];
 
     setMessages((prev) => [...prev, { sender: "user", text: userText }]);
@@ -624,7 +636,7 @@ export default function TuttiChat({ initialRole = "cliente" }) {
         const functionResponses = [];
 
         for (const call of response.functionCalls) {
-          const result = await executeTool(call.name, call.args || {}, role);
+          const result = await executeTool(call.name, call.args || {}, role, clienteId);
           functionResponses.push({
             functionResponse: {
               name: call.name,
@@ -677,7 +689,7 @@ export default function TuttiChat({ initialRole = "cliente" }) {
     handleSend(input);
   }
 
-  const isGestao = role === "funcionario";
+  const isGestao = role === "gestao";
 
   return (
     <div className="tutti-widget">
@@ -708,24 +720,6 @@ export default function TuttiChat({ initialRole = "cliente" }) {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                 <path d="M18 6L6 18M6 6l12 12" />
               </svg>
-            </button>
-          </div>
-
-          {/* Seletor de Perfil (Cliente vs Gestão) */}
-          <div className="tutti-role-bar">
-            <button
-              type="button"
-              onClick={() => handleRoleChange("cliente")}
-              className={`tutti-role-btn ${role === "cliente" ? "active" : ""}`}
-            >
-              🐾 Cliente
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRoleChange("funcionario")}
-              className={`tutti-role-btn ${role === "funcionario" ? "active" : ""}`}
-            >
-              📊 Gestão
             </button>
           </div>
 

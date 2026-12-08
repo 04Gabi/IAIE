@@ -1,0 +1,40 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.logo__texto {
+  font-family: var(--font-logo);
+  font-weight: 700;
+  font-size: 32px;
+  color: var(--green900);
+}
+
+.logo__pata {
+  display: block;
+}
+
+.logo--pequeno,
+.logo--claro {
+  gap: 8px;
+}
+
+.logo--pequeno .logo__texto,
+.logo--claro .logo__texto {
+  font-size: 25.6px;
+}
+
+.logo--claro .logo__texto {
+  color: var(--white);
+}
+
+.logo--lateral {
+  gap: 6.8px;
+}
+
+.logo--lateral .logo__texto {
+  font-size: 21.76px;
+  color: var(--white);
+}

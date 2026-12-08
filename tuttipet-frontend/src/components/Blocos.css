@@ -1,0 +1,112 @@
+/* Blocos comuns às áreas privadas (conta do cliente e gestão) */
+
+.painel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--gray200);
+  border-radius: 24px;
+  background: var(--white);
+}
+
+.painel__titulo {
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.painel__rodape,
+.painel__vazio {
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+.painel__vazio {
+  font-size: 15px;
+}
+
+.painel__vazio--erro {
+  color: var(--red600);
+  font-weight: 600;
+}
+
+.painel__vazio a {
+  color: var(--green700) !important;
+  font-weight: 700;
+}
+
+.linhas {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.linhas > li + li {
+  padding-top: 16px;
+  border-top: 1px solid var(--gray200);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.linha__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.linha__texto strong {
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.linha__texto span {
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+.linha__direita {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.linha__nota {
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+.etiqueta-bloco {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.etiqueta-bloco--verde {
+  background: var(--green100);
+  color: var(--green900);
+}
+
+.etiqueta-bloco--laranja {
+  background: var(--orange100);
+  color: var(--orangedark);
+}
+
+.etiqueta-bloco--cinzento {
+  background: var(--gray200);
+  color: var(--gray600);
+}
+
+.etiqueta-bloco--vermelho {
+  background: var(--red100);
+  color: var(--red600);
+}

@@ -1,0 +1,494 @@
+/* Partes comuns do site (cabeçalho, rodapé, botões). Valores do Figma (Homepage · Desktop 1440). */
+
+.site {
+  font-family: var(--font-texto);
+  color: var(--ink);
+  background: var(--white);
+}
+
+.site :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.site h1,
+.site h2,
+.site h3,
+.site p {
+  margin: 0;
+}
+
+/* ---------- Elementos comuns ---------- */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 32px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  font: 700 16px var(--font-texto);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.botao:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.botao:focus-visible,
+.site :where(a):focus-visible,
+.pesquisa__input:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.botao--pequeno {
+  padding: 9px 16px; /* 11px/18px no Figma, menos a borda de 2px */
+  font-size: 14px;
+}
+
+.botao--medio {
+  padding: 12px 26px; /* 14px/28px no Figma, menos a borda de 2px */
+  font-size: 15px;
+}
+
+.botao--compacto {
+  padding: 8px 16px; /* 10px/18px no Figma, menos a borda de 2px */
+  font-size: 14px;
+}
+
+.botao:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+.botao--largo {
+  width: 100%;
+}
+
+.botao--verde {
+  background: var(--green700);
+  color: var(--white);
+}
+
+.botao--laranja {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.botao--contorno-branco {
+  border-color: var(--white);
+  color: var(--white);
+  background: transparent;
+}
+
+.botao--contorno-verde {
+  border-color: var(--green700);
+  color: var(--green700);
+  background: transparent;
+}
+
+.tag {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tag--verde {
+  background: var(--green700);
+  color: var(--white);
+}
+
+.tag--laranja {
+  background: var(--orange100);
+  color: var(--orangedark);
+}
+
+.tag--laranja-forte {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.link-acao {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.link-acao--botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-texto);
+  cursor: pointer;
+}
+
+.link-ver {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--green700);
+  white-space: nowrap;
+}
+
+/* Quadro com imagem recortada (serviços, produtos, artigos) */
+.recorte {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+.recorte--verde {
+  background: var(--green100);
+}
+
+.recorte--creme {
+  background: var(--surface);
+}
+
+.recorte__img {
+  position: absolute;
+  max-width: none;
+  width: 100%;
+}
+
+.crop-cover {
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+}
+
+.crop-banho { height: 214.72%; left: -0.24%; top: -30.81%; }
+.crop-passeios { height: 184.24%; left: -0.06%; top: -41.45%; }
+.crop-purenatural { height: 118.32%; left: 0.04%; top: -0.17%; }
+.crop-royalcanin { height: 121.37%; left: -0.02%; top: -10.69%; }
+.crop-chuckit { height: 131.13%; left: 0.12%; top: 0.24%; }
+.crop-leeby { height: 181.96%; width: 112.62%; left: 4.47%; top: -41.08%; }
+.crop-ansiedade { height: 308.89%; left: -0.08%; top: -98.8%; }
+.crop-artigo-banho { height: 305.19%; left: -0.1%; top: -87.61%; }
+
+/* ---------- Topo ---------- */
+
+.barra-promo {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  padding: 10px 72px;
+  background: var(--green900);
+  color: var(--white);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.barra-promo__destaque {
+  color: var(--green100);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: var(--largura-max);
+  margin: 0 auto;
+  padding: 20px var(--margem);
+}
+
+.pesquisa {
+  display: flex;
+  align-items: center;
+  width: 560px;
+  padding: 14px 22px;
+  border: 1px solid var(--gray200);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.pesquisa__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: 400 15px var(--font-texto);
+  color: var(--ink);
+  outline: none;
+}
+
+.pesquisa__input::placeholder {
+  color: var(--gray600);
+}
+
+.pesquisa__botao {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: 700 14px var(--font-texto);
+  color: var(--green700);
+  cursor: pointer;
+}
+
+.cabecalho__acoes {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.navegacao {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 16px max(var(--margem), calc((100% - var(--largura-max)) / 2 + var(--margem)));
+  border-bottom: 1px solid var(--gray200);
+  font-weight: 600;
+  font-size: 16px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.navegacao .tag {
+  font-size: 14px;
+}
+
+/* ---------- Rodapé ---------- */
+
+.rodape {
+  background: var(--ink);
+  color: var(--green100);
+}
+
+.rodape__interior {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  max-width: var(--largura-max);
+  margin: 0 auto;
+  padding: 56px var(--margem) 32px;
+}
+
+.rodape__colunas {
+  display: flex;
+  gap: 48px;
+}
+
+.rodape__marca,
+.rodape__coluna {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.rodape__marca p {
+  line-height: 22px;
+}
+
+.rodape__coluna h3 {
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--white);
+}
+
+.rodape__coluna a:hover {
+  color: var(--white);
+}
+
+.rodape__divisor {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--gray600);
+}
+
+.rodape__inferior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.pagamentos {
+  display: flex;
+  gap: 10px;
+}
+
+.pagamentos li {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* ---------- Ecrãs mais pequenos ---------- */
+
+@media (max-width: 1360px) {
+  .pesquisa {
+    width: auto;
+    flex: 1;
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 800px) {
+  :root {
+    --margem: 20px;
+  }
+
+  .barra-promo {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 20px;
+  }
+
+  .cabecalho {
+    flex-wrap: wrap;
+  }
+
+  .pesquisa {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .rodape__colunas,
+  .rodape__inferior {
+    flex-direction: column;
+  }
+}
+
+/* ---------- Cartão de produto (página inicial e loja) ---------- */
+
+.produto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--gray200);
+  border-radius: 20px;
+  background: var(--white);
+}
+
+.produto__foto {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray600);
+}
+
+.produto__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.produto .botao:disabled {
+  cursor: not-allowed;
+}
+
+.produto__marca {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--gray600);
+}
+
+.produto__nome {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.produto__detalhe {
+  font-size: 13px;
+  color: var(--gray600);
+}
+
+.produto__preco {
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--green700);
+}
+
+/* ---------- Migalhas e chips (loja e PetCare) ---------- */
+
+.migalhas {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray600);
+}
+
+.migalhas a {
+  color: var(--green700);
+}
+
+.migalhas a:hover {
+  text-decoration: underline;
+}
+
+.chip {
+  padding: 9px 16px;
+  border: 1px solid var(--gray200);
+  border-radius: 999px;
+  background: var(--white);
+  font: 700 14px var(--font-texto);
+  color: var(--green900);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--green700);
+}
+
+.chip--ativo {
+  border-color: var(--green700);
+  background: var(--green700);
+  color: var(--white);
+}
+
+.chip:disabled {
+  cursor: not-allowed;
+}
+
+.chip--ocupado {
+  border-color: var(--gray200);
+  background: var(--surface);
+  color: var(--gray500);
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+a.chip {
+  display: inline-block;
+}
