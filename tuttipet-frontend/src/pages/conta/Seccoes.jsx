@@ -4,6 +4,11 @@ import { useAuth } from "../../auth/AuthContext";
 import { dataCurta, euros } from "../../lib/formatar";
 import { BotaoPdf, EstadoCarregamento, Etiqueta, LinhaEncomenda, LinhaMarcacao, Painel, TituloConta } from "./partes";
 import { produtosDe, separarMarcacoes } from "../../lib/historico";
+import { useFavoritos } from "../../carrinho/FavoritosContext";
+import { useCarrinho } from "../../carrinho/CarrinhoContext";
+import { usePublico } from "../../lib/usePublico";
+import CartaoProduto from "../../components/CartaoProduto";
+import coracaoVazio from "../../assets/favoritos/coracao-vazio.svg";
 
 /* ---------------------------- Dados pessoais ---------------------------- */
 
@@ -192,15 +197,60 @@ export function Faturas() {
 /* ---------------------------- Favoritos ---------------------------- */
 
 export function Favoritos() {
+  const { favoritos } = useFavoritos();
+  const { adicionarProduto } = useCarrinho();
+  const catalogo = usePublico("/api/catalog?tipo=produto");
+  const [adicionados, setAdicionados] = useState(false);
+
+  // Preço e stock atualizados a partir do catálogo; produtos que saíram do catálogo continuam visíveis
+  const atuais = Object.fromEntries((catalogo.dados?.itens ?? []).map((p) => [p.id, p]));
+  const lista = favoritos.map((f) => atuais[f.id] ?? { ...f, esgotado: true, stock_disponivel: 0 });
+  const disponiveis = lista.filter((p) => !p.esgotado);
+
+  if (!lista.length) {
+    return (
+      <div className="favoritos-vazio">
+        <span className="favoritos-vazio__circulo">
+          <img src={coracaoVazio} alt="" width="56" height="56" />
+        </span>
+        <h1>Ainda não tem favoritos</h1>
+        <p>Toque no coração de qualquer produto para o guardar aqui e encontrá-lo mais tarde.</p>
+        <div className="favoritos-vazio__botoes">
+          <Link to="/loja" className="botao botao--laranja">
+            Explorar a loja
+          </Link>
+          <Link to="/#sugestoes" className="botao botao--contorno-verde">
+            Ver os mais vendidos
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
-      <TituloConta titulo="Favoritos" descricao="Os produtos que guardou para comprar mais tarde." />
-      <Painel>
-        {/* TODO: os favoritos ainda não são guardados no backend */}
-        <p className="painel__vazio">
-          Ainda não tem favoritos. <Link to="/">Explorar a loja</Link>
-        </p>
-      </Painel>
+      <TituloConta
+        titulo="Os meus favoritos"
+        descricao={`${lista.length} ${lista.length === 1 ? "produto guardado" : "produtos guardados"}`}
+        acao={
+          <button
+            type="button"
+            className="botao botao--laranja botao--medio"
+            disabled={!disponiveis.length || adicionados}
+            onClick={() => {
+              disponiveis.forEach((p) => adicionarProduto(p));
+              setAdicionados(true);
+            }}
+          >
+            {adicionados ? "Adicionados ao carrinho ✓" : "Adicionar tudo ao carrinho"}
+          </button>
+        }
+      />
+      <ul className="grelha-produtos favoritos__grelha">
+        {lista.map((p) => (
+          <CartaoProduto key={p.id} produto={p} />
+        ))}
+      </ul>
     </>
   );
 }

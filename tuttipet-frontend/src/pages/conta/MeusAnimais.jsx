@@ -7,11 +7,15 @@ import { produtosDe, separarMarcacoes } from "../../lib/historico";
 import FormularioAnimal from "./FormularioAnimal";
 import fotoCao from "../../assets/conta/foto-cao.png";
 import fotoGato from "../../assets/conta/foto-gato.png";
+import { emojiDe } from "../../lib/animais";
 
-// Fotografias do Figma, usadas enquanto o animal não tem foto própria (foto_url)
+// Fotografias do Figma: só para os animais pré-definidos (os dos dados de teste,
+// ids 7e570000-…, e os do mockup: Bolinhas e Mia/Mio) que ainda não têm foto própria.
+// Os outros animais mostram o emoji da espécie.
 const FOTO = { Cão: fotoCao, Gato: fotoGato };
-
-const EMOJI = { Cão: "🐶", Gato: "🐱", Ave: "🐦", Roedor: "🐹", Peixe: "🐟", Réptil: "🦎", Outro: "🐾" };
+const NOMES_FIGMA = ["bolinhas", "mia", "mio"];
+const eDeTeste = (a) =>
+  String(a.animal_id).startsWith("7e570000-") || NOMES_FIGMA.includes(String(a.nome).trim().toLowerCase());
 
 export default function MeusAnimais() {
   const { historico } = useOutletContext();
@@ -42,11 +46,11 @@ export default function MeusAnimais() {
             <li key={a.animal_id} className="animal">
               <span className={`animal__foto animal__foto--${a.especie === "Cão" ? "quente" : "verde"}`}>
                 {a.foto_url ? (
-                  <img src={a.foto_url} alt="" />
-                ) : FOTO[a.especie] ? (
+                  <img src={a.foto_url} alt={`Fotografia de ${a.nome}`} />
+                ) : eDeTeste(a) && FOTO[a.especie] ? (
                   <img src={FOTO[a.especie]} alt="" className={`animal__foto-${a.especie === "Cão" ? "cao" : "gato"}`} />
                 ) : (
-                  <span aria-hidden="true">{EMOJI[a.especie] ?? "🐾"}</span>
+                  <span aria-hidden="true">{emojiDe(a.especie)}</span>
                 )}
               </span>
               <div className="animal__nome">

@@ -192,7 +192,7 @@ export default function HomePage() {
         </section>
 
         {/* As nossas sugestões */}
-        <section className="seccao seccao--gap">
+        <section className="seccao seccao--gap" id="sugestoes">
           <div className="titulo-seccao">
             <div>
               <h2>As nossas sugestões</h2>

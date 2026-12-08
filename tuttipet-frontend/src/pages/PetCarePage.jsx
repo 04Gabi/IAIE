@@ -7,6 +7,7 @@ import { usePublico } from "../lib/usePublico";
 import { euros } from "../lib/formatar";
 import { comIva } from "../lib/precos";
 import { CONTEUDO_PETCARE, tipoDoServico } from "./petcareConteudo";
+import { emojiDe } from "../lib/animais";
 import "./PetCarePage.css";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -209,7 +210,7 @@ function CartaoMarcacao({ servicos, servico, setServicoId }) {
                 aria-pressed={a.animal_id === animalId}
                 onClick={() => setAnimalId(a.animal_id)}
               >
-                {a.nome} ({a.especie.toLowerCase()})
+                {emojiDe(a.especie)} {a.nome} ({a.especie.toLowerCase()})
               </button>
             ))}
             <Link to="/conta" className="chip">

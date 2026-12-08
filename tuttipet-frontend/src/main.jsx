@@ -5,13 +5,16 @@ import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { CarrinhoProvider } from './carrinho/CarrinhoContext.jsx'
+import { FavoritosProvider } from './carrinho/FavoritosContext.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
         <CarrinhoProvider>
-          <App />
+          <FavoritosProvider>
+            <App />
+          </FavoritosProvider>
         </CarrinhoProvider>
       </AuthProvider>
     </BrowserRouter>

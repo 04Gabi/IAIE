@@ -6,6 +6,18 @@ import { useDados } from "../../lib/useDados";
 import { compraEntregue, dataCurta, dataHora, diaMes, estadoMarcacao, euros, normalizar } from "../../lib/formatar";
 import { EstadoCarregamento, Etiqueta, Painel } from "../../components/Blocos";
 import { Indicador, TituloGestao } from "./GestaoLayout";
+import GraficoBarras from "./GraficoBarras";
+
+/** Últimos 14 dias, com 0 nos dias sem vendas, para o gráfico do painel. */
+function ultimosDias(porDia = [], n = 14) {
+  const total = Object.fromEntries(porDia.map((d) => [d.data, d.total]));
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (n - 1 - i));
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { nome: diaMes(iso + "T12:00:00"), total: Math.round((total[iso] ?? 0) * 100) / 100 };
+  });
+}
 
 /* ------------------------------ Painel ------------------------------ */
 
@@ -57,6 +69,21 @@ function ResumoGestor() {
           cor={f.com_erro ? "vermelho" : undefined}
         />
       </div>
+      <Painel
+        titulo="Vendas por dia · últimos 14 dias"
+        rodape="Faturas pagas (com IVA). Passe o rato por cima de uma barra para ver o valor."
+      >
+        {dados.vendas.por_dia.length ? (
+          <GraficoBarras
+            barras={ultimosDias(dados.vendas.por_dia)}
+            formatar={euros}
+            compacto
+            descricao="Vendas por dia nos últimos 14 dias"
+          />
+        ) : (
+          <p className="painel__vazio">Sem vendas pagas neste período.</p>
+        )}
+      </Painel>
       <div className="gestao__duplo">
         <Painel titulo="Produtos mais vendidos">
           <Ranking lista={dados.produtos_mais_vendidos} unidade="un." />

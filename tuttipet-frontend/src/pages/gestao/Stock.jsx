@@ -7,6 +7,8 @@ import { compraEntregue, diaMes, normalizar } from "../../lib/formatar";
 import { EstadoCarregamento, Etiqueta, Painel } from "../../components/Blocos";
 import { Indicador, TituloGestao } from "./GestaoLayout";
 import NovoPedido from "./NovoPedido";
+import GraficoBarras from "./GraficoBarras";
+import { usePublico } from "../../lib/usePublico";
 
 const FILTROS = [
   ["todos", "Todos"],
@@ -36,6 +38,8 @@ export default function Stock() {
   const stock = useDados("/api/manager/stock");
   const compras = useDados("/api/manager/purchases");
   const vendas = useDados(`/api/manager/dashboard?de=${seteDiasAtras}`);
+  // O stock do backend não traz a categoria: vem do catálogo público
+  const catalogo = usePublico("/api/catalog?tipo=produto");
 
   const [filtro, setFiltro] = useState("todos");
   const [aberto, setAberto] = useState(null); // produto com o detalhe por armazém aberto
@@ -43,7 +47,17 @@ export default function Stock() {
   const [aviso, setAviso] = useState(null); // { tipo: "ok" | "erro", texto }
   const [novoPedido, setNovoPedido] = useState(false);
 
-  const produtos = stock.dados ?? [];
+  const categoriaPorId = {};
+  const categoriaPorNome = {};
+  for (const c of catalogo.dados?.itens ?? []) {
+    if (!c.categoria?.nome) continue;
+    categoriaPorId[c.id] = c.categoria.nome;
+    categoriaPorNome[c.nome] = c.categoria.nome;
+  }
+  const produtos = (stock.dados ?? []).map((p) => ({
+    ...p,
+    categoria: p.categoria ?? categoriaPorId[p.id_produto] ?? null,
+  }));
   const emAlerta = produtos.filter((p) => p.alerta);
   const emRutura = produtos.filter((p) => p.stock_total <= 0);
   const pendentes = (compras.dados ?? []).filter((c) => c.estado === "pendente");
@@ -117,7 +131,10 @@ export default function Stock() {
     }
   }
 
-  const categorias = vendas.dados?.vendas_por_categoria ?? [];
+  // Se o backend um dia devolver vendas_por_categoria usa-se isso; até lá agrupa-se
+  // por categoria a lista de produtos mais vendidos que o dashboard já devolve.
+  const categorias =
+    vendas.dados?.vendas_por_categoria ?? agruparPorCategoria(vendas.dados?.produtos_mais_vendidos, categoriaPorNome);
 
   return (
     <>
@@ -315,9 +332,16 @@ export default function Stock() {
           </EstadoCarregamento>
         </Painel>
 
-        <Painel titulo="Vendas por categoria · últimos 7 dias">
+        <Painel
+          titulo="Vendas por categoria · últimos 7 dias"
+          rodape={
+            vendas.dados && !vendas.dados.vendas_por_categoria && categorias.length
+              ? "Calculado a partir dos 5 produtos mais vendidos."
+              : undefined
+          }
+        >
           <EstadoCarregamento {...vendas} vazio={!categorias.length} mensagemVazio="Sem vendas nos últimos 7 dias.">
-            <GraficoCategorias categorias={categorias} />
+            <GraficoBarras barras={categorias} unidade=" un." descricao="Unidades vendidas por categoria" />
           </EstadoCarregamento>
         </Painel>
       </div>
@@ -337,22 +361,13 @@ export default function Stock() {
   );
 }
 
-/** Barras verticais como no mockup: a categoria que mais vende em destaque, as outras em verde claro. */
-function GraficoCategorias({ categorias }) {
-  const maximo = Math.max(...categorias.map((c) => c.total), 1);
-  const resumo = categorias.map((c) => `${c.nome}: ${c.total} unidades`).join(", ");
-  return (
-    <div className="grafico-g" role="img" aria-label={`Unidades vendidas por categoria. ${resumo}`}>
-      {categorias.map((c, i) => (
-        <div key={c.nome} className="grafico-g__barra" title={`${c.nome}: ${c.total} unidades vendidas`}>
-          <span className="grafico-g__valor">{c.total}</span>
-          <span
-            className={`grafico-g__coluna ${i === 0 ? "grafico-g__coluna--destaque" : ""}`}
-            style={{ height: `${Math.max(4, (c.total / maximo) * 135.2)}px` }}
-          />
-          <span className="grafico-g__nome">{c.nome}</span>
-        </div>
-      ))}
-    </div>
-  );
+function agruparPorCategoria(maisVendidos = [], categoriaPorNome) {
+  const totais = {};
+  for (const p of maisVendidos) {
+    const nome = categoriaPorNome[p.nome] ?? "Outros";
+    totais[nome] = (totais[nome] ?? 0) + p.total;
+  }
+  return Object.entries(totais)
+    .map(([nome, total]) => ({ nome, total }))
+    .sort((a, b) => (a.nome === "Outros") - (b.nome === "Outros") || b.total - a.total);
 }

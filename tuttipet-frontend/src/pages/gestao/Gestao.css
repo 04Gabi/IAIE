@@ -478,6 +478,45 @@
   white-space: nowrap;
 }
 
+/* Séries longas (vendas por dia): barras estreitas que ocupam a largura toda */
+.grafico-g--compacto {
+  gap: 6px;
+  justify-content: space-between;
+  overflow-x: visible;
+}
+
+.grafico-g--compacto .grafico-g__barra {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.grafico-g--compacto .grafico-g__coluna {
+  width: 100%;
+  max-width: 40px;
+}
+
+.grafico-g--compacto .grafico-g__nome {
+  font-size: 11px;
+}
+
+.grafico-g--compacto .grafico-g__valor {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* o valor das outras barras só aparece ao passar o rato */
+.grafico-g__valor--hover {
+  visibility: hidden;
+}
+
+.grafico-g__barra:hover .grafico-g__valor--hover {
+  visibility: visible;
+}
+
+.grafico-g__barra:hover .grafico-g__coluna:not(.grafico-g__coluna--destaque) {
+  background: #c9e3b8;
+}
+
 /* ---------- Formulários e janela ---------- */
 
 .campo-g,

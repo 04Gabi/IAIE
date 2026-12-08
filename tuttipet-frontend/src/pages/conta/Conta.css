@@ -339,6 +339,76 @@
 
 /* ---------- Formulários ---------- */
 
+/* Fotografia do animal (escolhida no dispositivo) ou emoji da espécie */
+.janela__perfil {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.janela__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 4px solid var(--white);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff7e5 0%, #fce3b8 100%);
+  box-shadow: 0 0 0 1px var(--gray200);
+  font-size: 46px;
+}
+
+.janela__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.janela__foto-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.janela__foto-acoes small {
+  flex-basis: 100%;
+  color: var(--gray600);
+  font-size: 13px;
+}
+
+.janela__escolher {
+  position: relative;
+  cursor: pointer;
+}
+
+/* input escondido mas acessível: o foco vai para o rótulo-botão */
+.janela__escolher input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.janela__escolher:focus-within {
+  outline: 3px solid rgba(46, 107, 33, 0.35);
+  outline-offset: 2px;
+}
+
+.janela__sem-foto {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gray600);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .formulario-conta,
 .janela__grelha {
   display: grid;
@@ -509,4 +579,52 @@
   .linha {
     flex-wrap: wrap;
   }
+}
+
+/* ---------- Favoritos (Figma: Favoritos – vazio, 83:539) ---------- */
+.favoritos-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 72px 16px;
+  text-align: center;
+}
+
+.favoritos-vazio__circulo {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 60px;
+  background: var(--green100);
+}
+
+.favoritos-vazio h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.favoritos-vazio p {
+  margin: 0;
+  font-size: 17px;
+  color: var(--gray600);
+}
+
+.favoritos-vazio__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.favoritos__grelha {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }

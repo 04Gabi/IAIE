@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-
-const ESPECIES = ["Cão", "Gato", "Ave", "Roedor", "Peixe", "Réptil", "Outro"];
+import { ESPECIES, emojiDe, reduzirFoto } from "../../lib/animais";
 const VAZIO = {
   nome: "",
   especie: "Cão",
@@ -31,12 +30,30 @@ export default function FormularioAnimal({ animal, onFechar, onGuardado }) {
 
   const mudar = (campo) => (e) => setDados((d) => ({ ...d, [campo]: e.target.value }));
 
+  async function escolherFoto(e) {
+    const ficheiro = e.target.files?.[0];
+    e.target.value = ""; // permite voltar a escolher o mesmo ficheiro
+    if (!ficheiro) return;
+    setErro("");
+    try {
+      const foto_url = await reduzirFoto(ficheiro);
+      setDados((d) => ({ ...d, foto_url }));
+    } catch (err) {
+      setErro(err.message);
+    }
+  }
+
+  // Animais antigos podem ter uma espécie que já não está na lista
+  const especies = ESPECIES.some((e) => e.nome === dados.especie)
+    ? ESPECIES
+    : [...ESPECIES, { nome: dados.especie, emoji: emojiDe(dados.especie) }];
+
   async function guardar(e) {
     e.preventDefault();
     setErro("");
     setAGuardar(true);
     try {
-      const body = { ...dados, peso_kg: dados.peso_kg === "" ? null : Number(dados.peso_kg) };
+      const body = { ...dados, foto_url: dados.foto_url || null, peso_kg: dados.peso_kg === "" ? null : Number(dados.peso_kg) };
       await pedido(animal ? `/api/client/animals/${animal.animal_id}` : "/api/client/animals", {
         method: animal ? "PUT" : "POST",
         body,
@@ -67,6 +84,28 @@ export default function FormularioAnimal({ animal, onFechar, onGuardado }) {
       <form onSubmit={guardar} className="janela__form">
         <h2 id="titulo-animal">{animal ? `Editar ${animal.nome}` : "Adicionar animal"}</h2>
 
+        <div className="janela__perfil">
+          <span className="janela__avatar">
+            {dados.foto_url ? (
+              <img src={dados.foto_url} alt={`Fotografia de ${dados.nome || "o animal"}`} />
+            ) : (
+              <span aria-hidden="true">{emojiDe(dados.especie)}</span>
+            )}
+          </span>
+          <div className="janela__foto-acoes">
+            <label className="botao botao--contorno-verde botao--compacto janela__escolher">
+              {dados.foto_url ? "Trocar fotografia" : "Escolher fotografia"}
+              <input type="file" accept="image/*" onChange={escolherFoto} />
+            </label>
+            {dados.foto_url && (
+              <button type="button" className="janela__sem-foto" onClick={() => setDados((d) => ({ ...d, foto_url: "" }))}>
+                Remover fotografia
+              </button>
+            )}
+            <small>Sem fotografia, o perfil mostra o emoji da espécie.</small>
+          </div>
+        </div>
+
         <div className="janela__grelha">
           <label className="campo-conta campo-conta--largo">
             <span>Nome *</span>
@@ -75,8 +114,10 @@ export default function FormularioAnimal({ animal, onFechar, onGuardado }) {
           <label className="campo-conta">
             <span>Espécie *</span>
             <select value={dados.especie} onChange={mudar("especie")} required>
-              {ESPECIES.map((e) => (
-                <option key={e}>{e}</option>
+              {especies.map((e) => (
+                <option key={e.nome} value={e.nome}>
+                  {e.emoji} {e.nome}
+                </option>
               ))}
             </select>
           </label>
@@ -112,10 +153,6 @@ export default function FormularioAnimal({ animal, onFechar, onGuardado }) {
               rows={2}
               placeholder="Alergias, medos, cuidados especiais…"
             />
-          </label>
-          <label className="campo-conta campo-conta--largo">
-            <span>Fotografia (endereço da imagem)</span>
-            <input type="url" value={dados.foto_url} onChange={mudar("foto_url")} placeholder="https://…" />
           </label>
         </div>
 

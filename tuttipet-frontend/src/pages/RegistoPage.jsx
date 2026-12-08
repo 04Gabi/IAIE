@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import { useAuth } from "../auth/AuthContext";
 import { paginaInicialDe } from "../auth/perfis";
+import { ESPECIES } from "../lib/animais";
 import caoLaco from "../assets/registo/cao-laco.png";
 import "./LoginPage.css";
 import "./RegistoPage.css";
@@ -13,7 +14,6 @@ const SEGUINTE = [
   ["Pronto a comprar e marcar", "Carrinho único para produtos e serviços."],
 ];
 
-const ESPECIES = ["Cão", "Gato", "Ave", "Roedor", "Peixe", "Réptil", "Outro"];
 
 // Mesma validação que o backend e o WF1 fazem ao NIF
 function nifValido(nif) {
@@ -90,7 +90,9 @@ function PassoAnimal({ aoTerminar }) {
         <Campo id="animal-especie" rotulo="Espécie">
           <select id="animal-especie" value={animal.especie} onChange={(e) => setAnimal({ ...animal, especie: e.target.value })}>
             {ESPECIES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s.nome} value={s.nome}>
+                {s.emoji} {s.nome}
+              </option>
             ))}
           </select>
         </Campo>
