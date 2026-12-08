@@ -142,7 +142,7 @@ export default function HomePage() {
         <section className="seccao" id="petcare">
           <div className="petcare">
             <div className="petcare__texto">
-              <span className="tag tag--laranja">PetCare · ao domicílio ou na loja</span>
+              <span className="tag tag--laranja">PetCare · ao domicílio</span>
               <h2 className="petcare__titulo">Banhos, tosquias e pet sitting Marque em 1 minuto</h2>
               <p className="petcare__descricao">
                 Escolha o animal, a data e a hora. Atribuímos automaticamente um Pet Sitter disponível

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useDados } from "../../lib/useDados";
-import { diaMes, idade } from "../../lib/formatar";
+import { diaMes, idade, marcacaoCancelada } from "../../lib/formatar";
 import { EstadoCarregamento, LinhaEncomenda, LinhaMarcacao, Painel, TituloConta } from "./partes";
 import { produtosDe, separarMarcacoes } from "../../lib/historico";
 import FormularioAnimal from "./FormularioAnimal";
@@ -20,7 +20,7 @@ export default function MeusAnimais() {
   const [aEditar, setAEditar] = useState(null);
 
   const proximas = separarMarcacoes(historico.dados?.marcacoes)
-    .futuras.filter((m) => !["cancelada", "expirada"].includes(m.estado))
+    .futuras.filter((m) => !marcacaoCancelada(m.estado))
     .slice(0, 3);
   const encomendas = (historico.dados?.faturas ?? []).filter((f) => produtosDe(f).length).slice(0, 3);
 

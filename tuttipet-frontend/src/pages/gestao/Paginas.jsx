@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { temNivel } from "../../auth/perfis";
 import { useDados } from "../../lib/useDados";
-import { dataCurta, dataHora, diaMes, estadoMarcacao, euros, normalizar } from "../../lib/formatar";
+import { compraEntregue, dataCurta, dataHora, diaMes, estadoMarcacao, euros, normalizar } from "../../lib/formatar";
 import { EstadoCarregamento, Etiqueta, Painel } from "../../components/Blocos";
 import { Indicador, TituloGestao } from "./GestaoLayout";
 
@@ -91,10 +91,10 @@ function Ranking({ lista, unidade }) {
 
 const ESTADOS_FILTRO = [
   ["", "Todas"],
-  ["confirmada", "Confirmadas"],
+  ["confirmado", "Confirmadas"],
   ["em_curso", "Em curso"],
   ["pendente_pagamento", "Por pagar"],
-  ["concluida", "Concluídas"],
+  ["concluido", "Concluídas"],
 ];
 
 export function MarcacoesGestao() {
@@ -131,8 +131,12 @@ export function MarcacoesGestao() {
   );
 }
 
-// Transições permitidas no backend (PATCH /api/bookings/:id/status)
-const PROXIMO = { confirmada: ["em_curso", "Iniciar"], em_curso: ["concluida", "Concluir"] };
+// Transições da marcação (PATCH /api/bookings/:id/status), com os estados da migração 003
+const PROXIMO = {
+  confirmado: ["em_curso", "Iniciar"],
+  confirmada: ["em_curso", "Iniciar"],
+  em_curso: ["concluido", "Concluir"],
+};
 
 function Agenda({ caminho, limite, comAcoes = false }) {
   const { pedido } = useAuth();
@@ -178,7 +182,7 @@ function Agenda({ caminho, limite, comAcoes = false }) {
                   <span>
                     {[
                       dataCurta(m.data_hora, { hora: true }),
-                      m.morada_servico ? `ao domicílio (${m.morada_servico})` : "na loja",
+                      m.morada_servico ? `ao domicílio (${m.morada_servico})` : "ao domicílio",
                       m.Funcionario?.nome,
                       m.Cliente?.telemovel,
                     ]
@@ -288,8 +292,8 @@ export function Fornecedores() {
                     </span>
                   </span>
                   <span className="linha__direita">
-                    <Etiqueta cor={c.estado === "recebido" ? "verde" : "laranja"}>
-                      {c.estado === "recebido" ? "Entregue" : "Enviado"}
+                    <Etiqueta cor={compraEntregue(c.estado) ? "verde" : "laranja"}>
+                      {compraEntregue(c.estado) ? "Entregue" : "Enviado"}
                     </Etiqueta>
                     {c.estado === "pendente" && (
                       <button

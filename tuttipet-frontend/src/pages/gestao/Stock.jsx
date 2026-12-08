@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { temNivel } from "../../auth/perfis";
 import { useDados } from "../../lib/useDados";
-import { diaMes, normalizar } from "../../lib/formatar";
+import { compraEntregue, diaMes, normalizar } from "../../lib/formatar";
 import { EstadoCarregamento, Etiqueta, Painel } from "../../components/Blocos";
 import { Indicador, TituloGestao } from "./GestaoLayout";
 import NovoPedido from "./NovoPedido";
@@ -300,13 +300,13 @@ export default function Stock() {
                       </strong>
                       <span>
                         {c.quantidade_pedida} un. ·{" "}
-                        {c.estado === "recebido" && c.data_rececao
+                        {compraEntregue(c.estado) && c.data_rececao
                           ? `entregue a ${diaMes(c.data_rececao)}`
                           : `pedido a ${diaMes(c.data_pedido)}`}
                       </span>
                     </span>
-                    <Etiqueta cor={c.estado === "recebido" ? "verde" : "laranja"}>
-                      {c.estado === "recebido" ? "Entregue" : "Enviado"}
+                    <Etiqueta cor={compraEntregue(c.estado) ? "verde" : "laranja"}>
+                      {compraEntregue(c.estado) ? "Entregue" : "Enviado"}
                     </Etiqueta>
                   </div>
                 </li>

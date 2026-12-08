@@ -9,7 +9,7 @@ export const CONTEUDO_PETCARE = {
   grooming: {
     titulo: "Grooming",
     sub: "Banho, tosquia e cuidados de higiene para cães e gatos",
-    tags: ["Domicílio ou loja", "60–90 min", "Cães e gatos"],
+    tags: ["Domicílio", "60–90 min", "Cães e gatos"],
     foto: fotoGrooming,
     texto:
       "Deixe o grooming connosco. Usamos produtos adequados ao pelo e à pele do seu animal e adaptamos o ritmo ao seu feitio.",

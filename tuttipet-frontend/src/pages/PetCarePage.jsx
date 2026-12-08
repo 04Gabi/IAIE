@@ -14,7 +14,6 @@ const DIAS_SEMANA = ["S", "T", "Q", "Q", "S", "S", "D"];
 // Horário de serviço do backend: 8h-20h (BOOKING_OPEN_HOUR / BOOKING_CLOSE_HOUR)
 const HORAS = [9, 10, 11, 12, 14, 15, 16, 17, 18];
 const DURACOES = [1, 2, 3];
-const MORADA_LOJA = "Na loja TuttiPet";
 
 
 
@@ -111,7 +110,6 @@ function CartaoMarcacao({ servicos, servico, setServicoId }) {
   const [animais, setAnimais] = useState([]);
   const [animalId, setAnimalId] = useState(null);
   const [duracao, setDuracao] = useState(1);
-  const [local, setLocal] = useState("domicilio");
   const [morada, setMorada] = useState(() => [user?.Cliente?.morada, user?.Cliente?.cidade].filter(Boolean).join(", "));
   const [dia, setDia] = useState(null);
   const [hora, setHora] = useState(null);
@@ -156,7 +154,8 @@ function CartaoMarcacao({ servicos, servico, setServicoId }) {
     setErro("");
     setAlternativas([]);
     if (!servico || !dia || hora == null) return setErro("Escolha o serviço, o dia e a hora.");
-    const moradaServico = local === "loja" ? MORADA_LOJA : morada.trim();
+    // Os serviços PetCare são sempre ao domicílio
+    const moradaServico = morada.trim();
     if (!moradaServico) return setErro("Indique a morada onde vamos prestar o serviço.");
 
     setAEnviar(true);
@@ -177,7 +176,7 @@ function CartaoMarcacao({ servicos, servico, setServicoId }) {
         data_hora: m.data_hora,
         duracao_horas: m.duracao_horas,
         morada_servico: m.morada_servico,
-        local,
+        local: "domicilio",
         funcionario: m.Funcionario?.nome ?? null,
         animal: animal ? { nome: animal.nome, especie: animal.especie } : null,
         preco: m.preco_total,
@@ -256,24 +255,15 @@ function CartaoMarcacao({ servicos, servico, setServicoId }) {
       <fieldset className="marcacao__bloco">
         <legend>3 · Local</legend>
         <div className="opcoes-chip">
-          {[
-            ["domicilio", "Ao domicílio"],
-            ["loja", "Na loja"],
-          ].map(([id, rotulo]) => (
-            <button key={id} type="button" className={local === id ? "chip chip--ativo" : "chip"} aria-pressed={local === id} onClick={() => setLocal(id)}>
-              {rotulo}
-            </button>
-          ))}
+          <span className="chip chip--ativo">Ao domicílio</span>
         </div>
-        {local === "domicilio" && (
-          <input
-            className="marcacao__morada"
-            value={morada}
-            onChange={(e) => setMorada(e.target.value)}
-            placeholder="Morada do serviço"
-            aria-label="Morada do serviço"
-          />
-        )}
+        <input
+          className="marcacao__morada"
+          value={morada}
+          onChange={(e) => setMorada(e.target.value)}
+          placeholder="Morada do serviço"
+          aria-label="Morada do serviço"
+        />
       </fieldset>
 
       <fieldset className="marcacao__bloco">

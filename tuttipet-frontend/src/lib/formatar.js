@@ -42,15 +42,26 @@ export function iniciais(nome = "") {
   return (partes[0][0] + ultima).toUpperCase();
 }
 
-// Estados das marcações (backend) -> texto e cor da etiqueta
+// Estados das marcações -> texto e cor da etiqueta.
+// Migração 003: pendente_pagamento -> confirmado -> em_curso -> concluido | cancelado.
+// Os nomes antigos (confirmada, concluida, ...) ficam aceites para dados antigos.
 const ESTADOS_MARCACAO = {
   pendente_pagamento: ["Por pagar", "laranja"],
-  confirmada: ["Confirmada", "verde"],
+  confirmado: ["Confirmada", "verde"],
   em_curso: ["Em curso", "verde"],
+  concluido: ["Concluída", "verde"],
+  cancelado: ["Cancelada", "cinzento"],
+  confirmada: ["Confirmada", "verde"],
   concluida: ["Concluída", "verde"],
   cancelada: ["Cancelada", "cinzento"],
-  expirada: ["Expirada", "cinzento"],
+  expirada: ["Cancelada", "cinzento"],
 };
+
+/** Marcação cancelada (inclui os nomes antigos "cancelada" e "expirada") */
+export const marcacaoCancelada = (estado) => ["cancelado", "cancelada", "expirada"].includes(estado);
+
+/** Compra a fornecedor já entregue ("entregue" desde a migração 003; antes "recebido") */
+export const compraEntregue = (estado) => ["entregue", "recebido"].includes(estado);
 
 export function estadoMarcacao(estado) {
   const [texto, cor] = ESTADOS_MARCACAO[estado] ?? [estado ?? "—", "cinzento"];
