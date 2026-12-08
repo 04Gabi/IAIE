@@ -5,6 +5,7 @@ import { SiteCabecalho, SiteRodape } from "../components/Site";
 import CartaoProduto from "../components/CartaoProduto";
 import { usePublico } from "../lib/usePublico";
 import { euros, normalizar } from "../lib/formatar";
+import { fotoProduto } from "../lib/fotosProdutos";
 
 import hero1 from "../assets/home/hero-1.png";
 import hero2 from "../assets/home/hero-2.png";
@@ -83,7 +84,12 @@ function Recorte({ src, className = "", fundo = "verde" }) {
   );
 }
 
-// Separadores das sugestões: palavras procuradas no nome do produto
+// Separadores das sugestões: palavras procuradas no nome e na descrição do produto
+// (palavras inteiras: "ração" não conta como "cão")
+const SEPARADOR_FILTRO = {
+  gato: (t) => /\bgato|\bgatos\b|\bareia|arranhador/.test(t),
+  cao: (t) => /\bcao\b|\bcaes\b|peitoral|coleira|trela/.test(t),
+};
 const SEPARADORES = [
   ["gato", "Gato"],
   ["cao", "Cão"],
@@ -94,9 +100,11 @@ export default function HomePage() {
   const catalogo = usePublico("/api/catalog?tipo=produto");
   const servicosReais = usePublico("/api/catalog?tipo=servico");
   const todos = catalogo.dados?.itens ?? [];
-  const doAnimal = todos.filter((p) => normalizar(`${p.nome} ${p.descricao ?? ""}`).includes(separador));
+  const doAnimal = todos.filter((p) => SEPARADOR_FILTRO[separador](normalizar(`${p.nome} ${p.descricao ?? ""}`)));
   // Primeiro os do animal escolhido; se forem poucos, completa com outros produtos
-  const sugestoes = [...doAnimal, ...todos.filter((p) => !doAnimal.includes(p))].slice(0, 5);
+  // Com stock e com foto primeiro, para a montra ficar como no Figma
+  const montra = (a, b) => Number(a.esgotado) - Number(b.esgotado) || Number(!fotoProduto(a)) - Number(!fotoProduto(b));
+  const sugestoes = [...doAnimal.sort(montra), ...todos.filter((p) => !doAnimal.includes(p)).sort(montra)].slice(0, 5);
 
   return (
     <div className="home site">

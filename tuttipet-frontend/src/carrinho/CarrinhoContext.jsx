@@ -44,6 +44,7 @@ export function CarrinhoProvider({ children }) {
             {
               id: produto.id,
               nome: produto.nome,
+              descricao: produto.descricao ?? null,
               referencia: produto.referencia,
               categoria: produto.categoria?.nome ?? null,
               imagem_url: produto.imagem_url,

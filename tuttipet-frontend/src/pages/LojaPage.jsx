@@ -9,25 +9,25 @@ import categoriaGato from "../assets/home/categoria-gato.png";
 import categoriaOutros from "../assets/home/categoria-outros.png";
 import "./LojaPage.css";
 
-// O catálogo não tem o animal como campo: deduz-se do nome do produto.
+// O catálogo não tem o animal como campo: deduz-se do nome e da descrição do produto.
 const ANIMAIS = {
   cao: {
     titulo: "Cão",
     descricao: "Ração, snacks, brinquedos, passeio e conforto para o seu melhor amigo.",
     img: bannerCao,
-    filtro: (t) => /\bcao\b|\bcaes\b|cachorro/.test(t),
+    filtro: (t) => /\bcao\b|\bcaes\b|cachorro|peitoral|coleira|trela/.test(t),
   },
   gato: {
     titulo: "Gato",
     descricao: "Ração, areias, arranhadores e camas para o seu gato.",
     img: categoriaGato,
-    filtro: (t) => /\bgato|\bgatos\b/.test(t),
+    filtro: (t) => /\bgato|\bgatos\b|\bareia|arranhador/.test(t),
   },
   outros: {
     titulo: "Outros animais",
     descricao: "Aves, roedores, peixes e tartarugas.",
     img: categoriaOutros,
-    filtro: (t) => !/\bcao\b|\bcaes\b|\bgato/.test(t),
+    filtro: (t) => !/\bcao\b|\bcaes\b|cachorro|peitoral|coleira|trela|\bgato|\bareia|arranhador/.test(t),
   },
 };
 const TODOS = {

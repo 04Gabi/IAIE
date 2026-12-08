@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useCarrinho } from "../carrinho/CarrinhoContext";
 import { euros } from "../lib/formatar";
-import { fotoProduto } from "../lib/fotosProdutos";
+import { embalagemDe, fotoProduto, marcaDe } from "../lib/fotosProdutos";
 import logoPata from "../assets/home/logo-pata.svg";
 
 /** Cartão de um produto do catálogo (/api/catalog), como nos mockups da PetShop. */
@@ -19,7 +19,8 @@ export default function CartaoProduto({ produto }) {
 
   const noCarrinho = produtos.find((p) => p.id === produto.id)?.quantidade ?? 0;
   const semStock = produto.esgotado || noCarrinho >= produto.stock_disponivel;
-  const foto = fotoProduto(produto.nome);
+  const foto = fotoProduto(produto);
+  const marca = marcaDe(produto) ?? foto?.marca ?? produto.categoria?.nome ?? "TuttiPet";
 
   return (
     <li className="produto">
@@ -36,14 +37,14 @@ export default function CartaoProduto({ produto }) {
           <img src={logoPata} alt="" />
         </div>
       )}
-      <span className="produto__marca">{foto?.marca ?? produto.categoria?.nome ?? "TuttiPet"}</span>
+      <span className="produto__marca">{marca}</span>
       <strong className="produto__nome">{produto.nome}</strong>
       <span className="produto__detalhe">
         {produto.esgotado
           ? "Esgotado"
           : produto.stock_disponivel <= 5
             ? `Últimas ${produto.stock_disponivel} unidades`
-            : (foto?.detalhe ?? `Ref. ${produto.referencia ?? "—"}`)}
+            : (embalagemDe(produto.nome) ?? foto?.detalhe ?? `Ref. ${produto.referencia ?? "—"}`)}
       </span>
       <span className="produto__preco">{euros(produto.preco_com_iva)}</span>
       {!eEquipa && (
