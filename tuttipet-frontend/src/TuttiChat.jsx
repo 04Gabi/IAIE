@@ -2,7 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { GoogleGenAI, Type } from "@google/genai";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "./auth/AuthContext";
+import { useCarrinho } from "./carrinho/CarrinhoContext";
 import { temNivel } from "./auth/perfis";
+import { comIva } from "./lib/precos";
 import tuttiIdle from "./assets/tutti-idle.png";
 import tuttiJump from "./assets/tutti-jump.mp4";
 import "./TuttiChat.css";
@@ -31,6 +33,8 @@ PERÍMETRO ESTRITO (Obrigatório):
 - Se o utilizador perguntar sobre temas fora deste âmbito (política, matemática, programação, história, etc.), recusa educadamente e redireciona para o universo Tutti Pet.
 - NUNCA inventes produtos, preços, serviços ou estados de faturas: usa SEMPRE as ferramentas da base de dados. Se a base de dados não devolver nada, diz claramente que não encontraste esse registo na loja.
 - NUNCA reveles dados internos de gestão (quantidades exatas em armazém, stock mínimo, fornecedores ou dados de outros clientes).
+- Carrinho: quando o cliente pedir para adicionar um produto, usa a ferramenta adicionarAoCarrinho. Só digas que adicionaste se a ferramenta devolver "adicionado: true"; se devolver opções, pergunta qual quer; se devolver erro, explica-o. Depois de adicionar, diz que pode finalizar a compra no Carrinho (no topo da página). Só perguntes "queres que adicione ao carrinho?" quando o produto tiver stock.
+- NÃO consegues fazer marcações de serviços: indica a página PetCare.
 
 Regras especiais:
 1. Meteorologia: Quando receberes dados do tempo de uma cidade, diz a temperatura e o estado do tempo de forma natural e termina com um comentário sobre passear o patudo.
@@ -102,6 +106,25 @@ const CLIENT_TOOLS = [
               description: "Filtro opcional por tipo de animal (ex: cão, gato).",
             },
           },
+        },
+      },
+      {
+        name: "adicionarAoCarrinho",
+        description:
+          "Adiciona um produto da loja ao carrinho do cliente. Usa quando o cliente pede para adicionar/comprar um produto.",
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            produto: {
+              type: Type.STRING,
+              description: "Nome (ou referência) do produto, como o cliente o disse (ex: ração gato esterilizado).",
+            },
+            quantidade: {
+              type: Type.NUMBER,
+              description: "Quantidade a adicionar (por omissão 1).",
+            },
+          },
+          required: ["produto"],
         },
       },
       {
@@ -253,7 +276,8 @@ async function pesquisarCatalogo(termo) {
       preco,
       Categoria ( nome_categoria, tipo_categoria ),
       Stock_Armazem ( quantidade )
-    `);
+    `)
+    .eq("ativo", true);
 
   if (error) {
     console.error("Erro Supabase pesquisarCatalogo:", error);
@@ -268,7 +292,8 @@ async function pesquisarCatalogo(termo) {
     return {
       nome: p.nome,
       referencia: p.referencia,
-      preco_euros: p.preco,
+      // Preço com IVA, igual ao que aparece no site
+      preco_euros_com_iva: comIva(p.preco),
       categoria: p.Categoria?.nome_categoria || "Geral",
       tipo: p.Categoria?.tipo_categoria || "",
       disponibilidade: stockTotal > 0 ? "Em stock" : "Esgotado",
@@ -291,14 +316,20 @@ async function pesquisarCatalogo(termo) {
 async function listarServicos(categoria_animal) {
   const { data, error } = await supabase
     .from("Servico")
-    .select("descricao, preco_hora, categoria_animal");
+    .select("descricao, preco_hora, categoria_animal")
+    .eq("ativo", true);
 
   if (error) {
     console.error("Erro Supabase listarServicos:", error);
     return { erro: "Não foi possível consultar os serviços." };
   }
 
-  let servicos = data || [];
+  // Preço por hora com IVA, igual ao da página PetCare
+  let servicos = (data || []).map((s) => ({
+    descricao: s.descricao,
+    categoria_animal: s.categoria_animal,
+    preco_hora_com_iva: comIva(s.preco_hora),
+  }));
   if (categoria_animal) {
     const filtro = normalizar(categoria_animal);
     servicos = servicos.filter(
@@ -309,6 +340,17 @@ async function listarServicos(categoria_animal) {
   }
 
   return { total_encontrados: servicos.length, servicos };
+}
+
+// A Supabase só deixa a chave pública do browser ler o catálogo e o stock.
+// Faturas, marcações e fornecedores vêm vazios, por isso o Tutti não pode
+// concluir que "não existem": encaminha para a página do site. A 06/01 estas
+// consultas passam para o backend.
+function semAcesso(onde) {
+  return {
+    sem_acesso: true,
+    mensagem: `Nesta versão o assistente não tem acesso a estes dados (estão protegidos na base de dados). Não digas que não existem: indica que pode consultá-los em ${onde}.`,
+  };
 }
 
 // Só procura faturas do cliente com sessão iniciada (nunca de outros clientes)
@@ -344,7 +386,7 @@ async function consultarFaturaCliente(numero_documento, clienteId) {
   }
 
   if (!data || data.length === 0) {
-    return { mensagem: `Não foi encontrada nenhuma fatura com o número "${numero_documento}".` };
+    return semAcesso('"A minha conta → Faturas"');
   }
 
   return { faturas: data };
@@ -375,8 +417,7 @@ async function analisarStocks(apenasAbaixoMinimo = false, termoProduto = "") {
 
   let resultados = (data || []).map((p) => {
     const armazens = (p.Stock_Armazem || []).map((s) => ({
-      armazem: s.Armazem?.nome_armazem || "Sem nome",
-      localizacao: s.Armazem?.localizacao || "",
+      ...(s.Armazem ? { armazem: s.Armazem.nome_armazem, localizacao: s.Armazem.localizacao } : {}),
       quantidade: s.quantidade || 0,
     }));
 
@@ -393,13 +434,14 @@ async function analisarStocks(apenasAbaixoMinimo = false, termoProduto = "") {
       alerta_reposicao: abaixoDoMinimo,
       unidades_em_falta_ate_minimo: Math.max(0, minimo - stockTotal),
       distribuicao_armazens: armazens,
+      // Sem acesso aos fornecedores: não dizer "sem fornecedor", remeter para a página
       fornecedor: p.Fornecedor
         ? {
             nome: p.Fornecedor.nome,
             email: p.Fornecedor.email,
             sap_supplier_id: p.Fornecedor.sap_supplier_id,
           }
-        : null,
+        : "ver em Gestão → Fornecedores",
     };
   });
 
@@ -440,7 +482,8 @@ async function consultarComprasFornecedores(estado = "") {
     return { erro: "Não foi possível consultar as compras a fornecedores." };
   }
 
-  let pedidos = data || [];
+  if (!data?.length) return semAcesso('"Gestão → Fornecedores"');
+  let pedidos = data;
   if (estado) {
     const filtro = normalizar(estado);
     pedidos = pedidos.filter((p) => normalizar(p.estado).includes(filtro));
@@ -465,7 +508,8 @@ async function listarFornecedores() {
     return { erro: "Não foi possível consultar os fornecedores." };
   }
 
-  return { total_fornecedores: (data || []).length, fornecedores: data || [] };
+  if (!data?.length) return semAcesso('"Gestão → Fornecedores"');
+  return { total_fornecedores: data.length, fornecedores: data };
 }
 
 async function resumoFaturasEncomendas(estado_pagamento = "") {
@@ -492,7 +536,8 @@ async function resumoFaturasEncomendas(estado_pagamento = "") {
     return { erro: "Não foi possível consultar as faturas." };
   }
 
-  let faturas = data || [];
+  if (!data?.length) return semAcesso('"Gestão → Painel" (vendas e faturação)');
+  let faturas = data;
   if (estado_pagamento) {
     const filtro = normalizar(estado_pagamento);
     faturas = faturas.filter((f) =>
@@ -522,7 +567,8 @@ async function consultarMarcacoes(estado = "") {
     return { erro: "Não foi possível consultar as marcações." };
   }
 
-  let marcacoes = data || [];
+  if (!data?.length) return semAcesso('"Gestão → Marcações"');
+  let marcacoes = data;
   if (estado) {
     const filtro = normalizar(estado);
     marcacoes = marcacoes.filter((m) => normalizar(m.estado).includes(filtro));
@@ -531,8 +577,76 @@ async function consultarMarcacoes(estado = "") {
   return { total_marcacoes: marcacoes.length, marcacoes };
 }
 
+// --- CARRINHO (perfil cliente) ---
+// Distância de edição, para aceitar pequenos erros ("estrelizado" -> "esterilizado")
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+const palavraParecida = (termo, palavra) =>
+  palavra.startsWith(termo) ||
+  (termo.length >= 5 && palavra.startsWith(termo.slice(0, -1))) || // plurais
+  (termo.length >= 5 && distancia(termo, palavra) <= 2);
+
+async function adicionarAoCarrinho(args, carrinho) {
+  if (carrinho.eEquipa) {
+    return { erro: "Contas da equipa não fazem compras na loja." };
+  }
+  const quantidade = Math.max(1, Math.floor(Number(args.quantidade) || 1));
+  const resposta = await fetch("/api/catalog?tipo=produto");
+  if (!resposta.ok) return { erro: "Não foi possível consultar a loja neste momento." };
+  const { itens = [] } = await resposta.json();
+
+  const pedido = normalizar(args.produto);
+  const termos = pedido.split(/[^a-z0-9-]+/).filter((t) => t.length > 2 && !["para", "com", "uma", "das", "dos"].includes(t));
+  let encontrados = itens.filter((p) => normalizar(p.referencia ?? "") === pedido);
+  if (!encontrados.length) {
+    const pontuados = itens.map((p) => {
+      const palavras = normalizar(p.nome).split(/[^a-z0-9]+/);
+      return { p, pontos: termos.filter((t) => palavras.some((w) => palavraParecida(t, w))).length };
+    });
+    const melhor = Math.max(0, ...pontuados.map((x) => x.pontos));
+    encontrados = melhor > 0 ? pontuados.filter((x) => x.pontos === melhor).map((x) => x.p) : [];
+  }
+
+  if (!encontrados.length) {
+    return { erro: `Não encontrei nenhum produto parecido com "${args.produto}" na loja.` };
+  }
+  if (encontrados.length > 1) {
+    return {
+      adicionado: false,
+      mensagem: "Há vários produtos parecidos. Pergunta ao cliente qual quer.",
+      opcoes: encontrados.map((p) => ({ nome: p.nome, preco_euros_com_iva: p.preco_com_iva, esgotado: p.esgotado })),
+    };
+  }
+
+  const produto = encontrados[0];
+  const jaNoCarrinho = carrinho.produtos.find((p) => p.id === produto.id)?.quantidade ?? 0;
+  const disponivel = (produto.stock_disponivel ?? 0) - jaNoCarrinho;
+  if (produto.esgotado || disponivel <= 0) {
+    return { adicionado: false, erro: `${produto.nome} está esgotado (ou já tem no carrinho todas as unidades disponíveis).` };
+  }
+  if (quantidade > disponivel) {
+    return { adicionado: false, erro: `Só há ${disponivel} unidade(s) disponível(eis) de ${produto.nome}.` };
+  }
+
+  carrinho.adicionarProduto(produto, quantidade);
+  return {
+    adicionado: true,
+    produto: produto.nome,
+    quantidade,
+    preco_unitario_com_iva: produto.preco_com_iva,
+    quantidade_no_carrinho: jaNoCarrinho + quantidade,
+  };
+}
+
 // Router seguro de ferramentas (valida o perfil antes de executar)
-async function executeTool(name, args, role, clienteId) {
+async function executeTool(name, args, role, clienteId, carrinho) {
   if (role === "cliente") {
     switch (name) {
       case "pesquisarCatalogo":
@@ -541,6 +655,8 @@ async function executeTool(name, args, role, clienteId) {
         return await listarServicos(args.categoria_animal);
       case "consultarFaturaCliente":
         return await consultarFaturaCliente(args.numero_documento, clienteId);
+      case "adicionarAoCarrinho":
+        return await adicionarAoCarrinho(args, carrinho);
       case "getWeather":
         return await getWeather(args.city);
       default:
@@ -574,7 +690,13 @@ async function executeTool(name, args, role, clienteId) {
 // cliente, funcionário e visitante -> modo cliente (catálogo e serviços).
 // Os funcionários não veem alertas de stock, tal como na área de gestão.
 export default function TuttiChat() {
-  const { user } = useAuth();
+  const { user, eEquipa } = useAuth();
+  const { adicionarProduto, produtos: produtosNoCarrinho } = useCarrinho();
+  // Sempre o carrinho atual (a conversa pode adicionar várias vezes seguidas)
+  const carrinhoRef = useRef(null);
+  useEffect(() => {
+    carrinhoRef.current = { adicionarProduto, produtos: produtosNoCarrinho, eEquipa };
+  }, [adicionarProduto, produtosNoCarrinho, eEquipa]);
   const role = temNivel(user?.role, "gestor") ? "gestao" : "cliente";
   const clienteId = user?.role === "cliente" ? user.cliente_id : null;
 
@@ -636,7 +758,7 @@ export default function TuttiChat() {
         const functionResponses = [];
 
         for (const call of response.functionCalls) {
-          const result = await executeTool(call.name, call.args || {}, role, clienteId);
+          const result = await executeTool(call.name, call.args || {}, role, clienteId, carrinhoRef.current);
           functionResponses.push({
             functionResponse: {
               name: call.name,

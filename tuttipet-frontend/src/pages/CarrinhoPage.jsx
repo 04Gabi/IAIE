@@ -6,6 +6,7 @@ import { useCarrinho } from "../carrinho/CarrinhoContext";
 import { BotaoPdf } from "./conta/partes";
 import { dataCurta, euros } from "../lib/formatar";
 import { totaisCarrinho } from "../lib/precos";
+import { fotoProduto } from "../lib/fotosProdutos";
 import { useAgora } from "../lib/useAgora";
 import "./CarrinhoPage.css";
 
@@ -60,7 +61,11 @@ function CartaoProdutos({ produtos }) {
         {produtos.map((p) => (
           <li key={p.id} className="linha-c">
             <div className="linha-c__imagem">
-              {p.imagem_url ? <img src={p.imagem_url} alt="" /> : <span>Produto</span>}
+              {p.imagem_url || fotoProduto(p.nome) ? (
+                <img src={p.imagem_url || fotoProduto(p.nome).img} alt="" />
+              ) : (
+                <span>Produto</span>
+              )}
             </div>
             <div className="linha-c__info">
               <span className="linha-c__marca">{p.categoria ?? p.referencia}</span>

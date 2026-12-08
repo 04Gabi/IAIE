@@ -403,10 +403,17 @@
   color: var(--gray600);
 }
 
-.produto__foto img {
+.produto__foto > img:not(.recorte__img) {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* Sem foto: pata da TuttiPet, discreta */
+.produto__foto--vazia > img:not(.recorte__img) {
+  width: 64px;
+  height: 64px;
+  opacity: 0.25;
 }
 
 .produto .botao:disabled {

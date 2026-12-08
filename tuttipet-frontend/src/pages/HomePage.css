@@ -186,6 +186,14 @@
   padding: 14px 14px 18px;
   border-radius: 20px;
   background: var(--white);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.servico:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgb(30 42 27 / 0.08);
 }
 
 .servico .recorte {

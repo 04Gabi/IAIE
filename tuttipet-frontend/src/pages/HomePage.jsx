@@ -4,14 +4,14 @@ import "./HomePage.css";
 import { SiteCabecalho, SiteRodape } from "../components/Site";
 import CartaoProduto from "../components/CartaoProduto";
 import { usePublico } from "../lib/usePublico";
-import { normalizar } from "../lib/formatar";
+import { euros, normalizar } from "../lib/formatar";
 
 import hero1 from "../assets/home/hero-1.png";
 import hero2 from "../assets/home/hero-2.png";
 import hero3 from "../assets/home/hero-3.png";
-import servicoBanho from "../assets/home/servico-banho.jpg";
-import servicoPetSitting from "../assets/home/servico-petsitting.jpg";
-import servicoPasseios from "../assets/home/servico-passeios.jpg";
+import servicoBanho from "../assets/home/servico-banho-figma.jpg";
+import servicoPetSitting from "../assets/home/servico-petsitting-figma.jpg";
+import servicoPasseios from "../assets/home/servico-passeios-figma.jpg";
 import categoriaCao from "../assets/home/categoria-cao.png";
 import categoriaGato from "../assets/home/categoria-gato.png";
 import categoriaOutros from "../assets/home/categoria-outros.png";
@@ -24,10 +24,19 @@ import artigoBanho from "../assets/home/artigo-banho.jpg";
 // Dados estáticos do mockup. Os produtos vêm do backend (/api/catalog).
 // imgClass: recorte da imagem dentro do quadro, igual ao do Figma.
 const SERVICOS = [
-  { nome: "Banho e Tosquia", preco: "desde 30€", img: servicoBanho, imgClass: "crop-banho" },
-  { nome: "Pet Sitting", preco: "desde 15€/h", img: servicoPetSitting, imgClass: "crop-cover" },
-  { nome: "Passeios", preco: "desde 10€", img: servicoPasseios, imgClass: "crop-passeios" },
+  { nome: "Banho e Tosquia", tipo: "grooming", procura: ["banho", "tosquia"], img: servicoBanho, imgClass: "crop-cover" },
+  { nome: "Pet Sitting", tipo: "petsitting", procura: ["pet sitting", "petsitting"], img: servicoPetSitting, imgClass: "crop-cover" },
+  { nome: "Passeios", tipo: "passeios", procura: ["passeio"], img: servicoPasseios, imgClass: "crop-cover" },
 ];
+
+// Preço "desde" do serviço, a partir dos serviços reais (/api/catalog), com IVA
+function precoServico(servico, servicosReais, aCarregar) {
+  const precos = servicosReais
+    .filter((r) => servico.procura.some((p) => normalizar(r.nome).includes(p)))
+    .map((r) => r.preco_com_iva);
+  if (precos.length) return `desde ${euros(Math.min(...precos))}/h`;
+  return aCarregar ? " " : "Em breve";
+}
 
 const CATEGORIAS = [
   { nome: "Cão", descricao: "Snacks, brinquedos, trelas e acessórios", img: categoriaCao, variante: "cao" },
@@ -83,6 +92,7 @@ const SEPARADORES = [
 export default function HomePage() {
   const [separador, setSeparador] = useState("gato");
   const catalogo = usePublico("/api/catalog?tipo=produto");
+  const servicosReais = usePublico("/api/catalog?tipo=servico");
   const todos = catalogo.dados?.itens ?? [];
   const doAnimal = todos.filter((p) => normalizar(`${p.nome} ${p.descricao ?? ""}`).includes(separador));
   // Primeiro os do animal escolhido; se forem poucos, completa com outros produtos
@@ -142,10 +152,14 @@ export default function HomePage() {
             </div>
             <ul className="servicos">
               {SERVICOS.map((s) => (
-                <li key={s.nome} className="servico">
-                  <Recorte src={s.img} className={s.imgClass} />
-                  <strong className="servico__nome">{s.nome}</strong>
-                  <span className="servico__preco">{s.preco}</span>
+                <li key={s.nome}>
+                  <Link to={`/petcare?tipo=${s.tipo}`} className="servico">
+                    <Recorte src={s.img} className={s.imgClass} />
+                    <strong className="servico__nome">{s.nome}</strong>
+                    <span className="servico__preco">
+                      {precoServico(s, servicosReais.dados?.itens ?? [], servicosReais.aCarregar)}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

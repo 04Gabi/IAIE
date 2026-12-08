@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SiteCabecalho, SiteRodape } from "../components/Site";
 import { useAuth } from "../auth/AuthContext";
 import { useCarrinho } from "../carrinho/CarrinhoContext";
 import { usePublico } from "../lib/usePublico";
 import { euros } from "../lib/formatar";
 import { comIva } from "../lib/precos";
-import fotoBanho from "../assets/home/servico-banho.jpg";
+import { CONTEUDO_PETCARE, tipoDoServico } from "./petcareConteudo";
 import "./PetCarePage.css";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -16,19 +16,7 @@ const HORAS = [9, 10, 11, 12, 14, 15, 16, 17, 18];
 const DURACOES = [1, 2, 3];
 const MORADA_LOJA = "Na loja TuttiPet";
 
-const INCLUI = [
-  "Profissionais da TuttiPet atribuídos automaticamente",
-  "Ao domicílio ou na loja",
-  "Lembrete antes da visita",
-  "Pagamento junto com os produtos da PetShop",
-  "Fatura-recibo emitida logo após o pagamento",
-];
 
-const PERGUNTAS = [
-  ["Posso escolher quem trata do meu animal?", "Atribuímos automaticamente o primeiro profissional disponível nesse horário."],
-  ["Quanto tempo fica a vaga reservada?", "Depois de adicionar ao carrinho, a vaga fica reservada enquanto conclui o pagamento."],
-  ["Posso cancelar?", "Sim, até 24 horas antes do serviço, na sua área de cliente."],
-];
 
 const mesmoDia = (a, b) => a && b && a.toDateString() === b.toDateString();
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
@@ -114,7 +102,7 @@ function Calendario({ dia, setDia, hoje }) {
   );
 }
 
-function CartaoMarcacao({ servicos }) {
+function CartaoMarcacao({ servicos, servico, setServicoId }) {
   const { user, eCliente, eEquipa, pedido } = useAuth();
   const { adicionarMarcacao } = useCarrinho();
   const navigate = useNavigate();
@@ -122,7 +110,6 @@ function CartaoMarcacao({ servicos }) {
 
   const [animais, setAnimais] = useState([]);
   const [animalId, setAnimalId] = useState(null);
-  const [servicoId, setServicoId] = useState(null);
   const [duracao, setDuracao] = useState(1);
   const [local, setLocal] = useState("domicilio");
   const [morada, setMorada] = useState(() => [user?.Cliente?.morada, user?.Cliente?.cidade].filter(Boolean).join(", "));
@@ -144,7 +131,6 @@ function CartaoMarcacao({ servicos }) {
       .catch(() => setAnimais([]));
   }, [eCliente, pedido]);
 
-  const servico = servicos.find((s) => s.id === servicoId) ?? servicos[0];
   const animal = animais.find((a) => a.animal_id === animalId);
   const chaveDia = dia ? `${dia.toDateString()}|${duracao}` : null;
 
@@ -398,6 +384,19 @@ function CartaoMarcacao({ servicos }) {
 export default function PetCarePage() {
   const catalogo = usePublico("/api/catalog?tipo=servico");
   const servicos = useMemo(() => catalogo.dados?.itens ?? [], [catalogo.dados]);
+  const [params] = useSearchParams();
+  const tipoUrl = CONTEUDO_PETCARE[params.get("tipo")] ? params.get("tipo") : null;
+  const [servicoId, setServicoId] = useState(null);
+
+  // Serviço escolhido; ao vir da página inicial (?tipo=), começa num serviço desse tipo
+  const servico =
+    servicos.find((s) => s.id === servicoId) ??
+    (tipoUrl && servicos.find((s) => tipoDoServico(s) === tipoUrl)) ??
+    servicos[0];
+  // Página do Figma a mostrar: a do serviço escolhido (ou a pedida no endereço)
+  const tipo = (servicoId ? tipoDoServico(servico) : tipoUrl ?? tipoDoServico(servico)) ?? "petsitting";
+  const c = CONTEUDO_PETCARE[tipo];
+  const doTipo = servicos.filter((s) => tipoDoServico(s) === tipo);
 
   return (
     <div className="site petcare-pagina">
@@ -407,46 +406,49 @@ export default function PetCarePage() {
           <nav className="migalhas" aria-label="Caminho">
             <Link to="/">Início</Link>
             <span aria-hidden="true">›</span>
-            <span aria-current="page">PetCare</span>
+            <Link to="/petcare">PetCare</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{c.titulo}</span>
           </nav>
-          <h1>PetCare</h1>
-          <p className="petcare-p__sub">Passeios, visitas e pet sitting, ao domicílio ou na loja</p>
+          <h1>{c.titulo}</h1>
+          <p className="petcare-p__sub">{c.sub}</p>
           <ul className="petcare-p__tags">
-            <li>Domicílio ou loja</li>
-            <li>Das 8h às 20h</li>
-            <li>Cães, gatos e outros</li>
+            {c.tags.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
           </ul>
-          <img src={fotoBanho} alt="" className="petcare-p__foto" />
-          <p>
-            Cuidamos do seu animal como se fosse nosso. Escolha o serviço, o dia e a hora: atribuímos
-            automaticamente um profissional livre e reservamos a vaga enquanto conclui o pagamento.
-          </p>
+          <img src={c.foto} alt="" className="petcare-p__foto" />
+          <p>{c.texto}</p>
 
           <h2>O que inclui</h2>
           <ul className="petcare-p__inclui">
-            {INCLUI.map((t) => (
+            {c.inclui.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
 
           <h2>Preços</h2>
           {catalogo.erro && <p className="petcare-p__aviso">Não foi possível carregar os serviços: {catalogo.erro}</p>}
-          <table className="petcare-p__precos">
-            <tbody>
-              {servicos.map((s) => (
-                <tr key={s.id}>
-                  <th scope="row">{s.nome}</th>
-                  <td>{s.categoria_animal ?? "Geral"}</td>
-                  <td>{euros(s.preco_com_iva)}/h</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="petcare-p__nota">Preços por hora, com IVA incluído.</p>
+          {!catalogo.aCarregar && !catalogo.erro && !doTipo.length ? (
+            <p className="petcare-p__aviso">Este serviço ainda não está disponível para marcação online. Brevemente!</p>
+          ) : (
+            <table className="petcare-p__precos">
+              <tbody>
+                {doTipo.map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row">{s.nome}</th>
+                    <td>por hora</td>
+                    <td>{euros(s.preco_com_iva)}/h</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="petcare-p__nota">{c.nota} Preços com IVA incluído.</p>
 
           <h2>Perguntas frequentes</h2>
           <ul className="petcare-p__faq">
-            {PERGUNTAS.map(([p, r]) => (
+            {c.perguntas.map(([p, r]) => (
               <li key={p}>
                 <strong>{p}</strong>
                 <span>{r}</span>
@@ -455,7 +457,7 @@ export default function PetCarePage() {
           </ul>
         </div>
 
-        <CartaoMarcacao servicos={servicos} />
+        <CartaoMarcacao servicos={servicos} servico={servico} setServicoId={setServicoId} />
       </main>
       <SiteRodape />
     </div>
