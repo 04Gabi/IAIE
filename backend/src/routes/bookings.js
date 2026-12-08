@@ -3,7 +3,7 @@ import { Router } from "express";
 import { config } from "../config.js";
 import { db } from "../lib/supabase.js";
 import { badRequest, check, conflict, forbidden, notFound, requireFields } from "../lib/errors.js";
-import { dentroDoHorario, escolherFuncionario, sugerirAlternativas } from "../lib/agenda.js";
+import { dentroDoHorario, escolherFuncionario, intervalo, ocupaAgenda, sobrepoe, sugerirAlternativas } from "../lib/agenda.js";
 import { carregarAgenda, horario, SELECT_MARCACAO } from "../lib/marcacoes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
@@ -39,7 +39,7 @@ router.get("/availability", async (req, res) => {
 
 /**
  * POST /api/bookings   (cliente)
- * body: { servico_id, data_hora, duracao_horas?, morada_servico }
+ * body: { servico_id, data_hora, duracao_horas?, morada_servico, animal_id? }
  * Aloca um funcionário livre e reserva a vaga durante BOOKING_HOLD_MINUTES até ser paga no checkout.
  */
 router.post("/", requireRole("cliente"), async (req, res) => {
@@ -53,6 +53,24 @@ router.post("/", requireRole("cliente"), async (req, res) => {
     "Servico"
   );
   if (!servico) throw notFound("Serviço não encontrado.");
+
+  // UC2.2: o animal tem de ser do cliente e não pode ter outra marcação ativa à mesma hora (FA01)
+  let animalId = null;
+  if (b.animal_id) {
+    const animal = check(
+      await db.from("Animal").select("animal_id, cliente_id, ativo").eq("animal_id", b.animal_id).maybeSingle(),
+      "Animal"
+    );
+    if (!animal || animal.cliente_id !== req.user.cliente_id || !animal.ativo) throw notFound("Animal não encontrado.");
+    const pedido = { inicio: inicio.getTime(), fim: inicio.getTime() + duracao * 3600000 };
+    const doAnimal = check(
+      await db.from("Marcacao").select("marcacao_id, data_hora, duracao_horas, estado, expira_em").eq("animal_id", animal.animal_id),
+      "Marcacao"
+    );
+    const duplicada = doAnimal.find((m) => ocupaAgenda(m) && sobrepoe(intervalo(m), pedido));
+    if (duplicada) throw conflict("Este animal já tem uma marcação ativa nesse horário.", { marcacao_em_conflito: duplicada.marcacao_id });
+    animalId = animal.animal_id;
+  }
 
   const { funcionarios, marcacoes } = await carregarAgenda(inicio);
   const codFunc = escolherFuncionario(funcionarios, marcacoes, inicio, duracao);
@@ -68,6 +86,7 @@ router.post("/", requireRole("cliente"), async (req, res) => {
       .from("Marcacao")
       .insert({
         cliente_id: req.user.cliente_id,
+        animal_id: animalId,
         cod_func: codFunc,
         servico_id: servico.servico_id,
         data_hora: inicio.toISOString(),

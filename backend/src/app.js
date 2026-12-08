@@ -11,6 +11,7 @@ import { clientRouter, invoicesRouter } from "./routes/client.js";
 import staffRoutes from "./routes/staff.js";
 import managerRoutes from "./routes/manager.js";
 import adminRoutes from "./routes/admin.js";
+import animalsRoutes from "./routes/animals.js";
 
 export const app = express();
 
@@ -40,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/checkout", checkoutRoutes);
+app.use("/api/client/animals", animalsRoutes);
 app.use("/api/client", clientRouter);
 app.use("/api/invoices", invoicesRouter);
 app.use("/api/staff", staffRoutes);
