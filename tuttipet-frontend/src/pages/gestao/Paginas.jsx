@@ -91,10 +91,10 @@ function Ranking({ lista, unidade }) {
 
 const ESTADOS_FILTRO = [
   ["", "Todas"],
-  ["confirmado", "Confirmadas"],
+  ["confirmada", "Confirmadas"],
   ["em_curso", "Em curso"],
   ["pendente_pagamento", "Por pagar"],
-  ["concluido", "Concluídas"],
+  ["concluida", "Concluídas"],
 ];
 
 export function MarcacoesGestao() {
@@ -131,12 +131,8 @@ export function MarcacoesGestao() {
   );
 }
 
-// Transições da marcação (PATCH /api/bookings/:id/status), com os estados da migração 003
-const PROXIMO = {
-  confirmado: ["em_curso", "Iniciar"],
-  confirmada: ["em_curso", "Iniciar"],
-  em_curso: ["concluido", "Concluir"],
-};
+// Transições permitidas no backend (PATCH /api/bookings/:id/status)
+const PROXIMO = { confirmada: ["em_curso", "Iniciar"], em_curso: ["concluida", "Concluir"] };
 
 function Agenda({ caminho, limite, comAcoes = false }) {
   const { pedido } = useAuth();
