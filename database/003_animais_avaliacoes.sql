@@ -3,18 +3,19 @@
 -- Correr no SQL Editor do Supabase DEPOIS de schema.sql e 002_backend.sql.
 -- É idempotente: pode ser corrida mais do que uma vez.
 --
--- Só ACRESCENTA estrutura; não altera dados nem estados existentes, por isso
--- o backend (Express) e o frontend continuam a funcionar sem alterações:
---   1. Tabela "Animal"     (UC2.5 Gerir Animais do Cliente)
+-- Só ACRESCENTA estrutura; não altera os estados usados pelo backend e pelo frontend:
+--   1. Tabela "Animal"     (UC2.5 Gerir Animais do Cliente; inativado em vez de apagado se tiver histórico)
 --   2. Tabela "Avaliacao"  (UC2.6 Avaliar Serviço ou Produto)
---   3. Campo animal_id na "Marcacao" (UC2.2 - a marcação é feita para um animal)
+--   3. Campo animal_id na "Marcacao" (UC2.2 - opcional, não afeta marcações antigas)
+--   4. Repõe os estados antigos, caso a versão anterior deste ficheiro já tenha sido corrida
+--   5. RLS ativo nas tabelas novas (só o backend, com a service_role, lhes acede)
 --
 -- Estados: o código usa pendente_pagamento / confirmada / em_curso / concluida /
 -- cancelada / expirada (marcações) e pendente / recebido (compras). Nos Casos de Uso
 -- e na interface mostram-se como Confirmado, Concluído, Cancelado e Entregue
 -- ("expirada" = reserva não paga, apresentada como Cancelado).
 -- ==========================================================
-
+ 
 -- ----------------------------------------------------------
 -- 1. Animal (campos do DER + os usados no formulário do frontend)
 -- ----------------------------------------------------------
@@ -28,14 +29,17 @@ CREATE TABLE IF NOT EXISTS public."Animal" (
     observacoes TEXT,                      -- DER: alergias, medos, cuidados especiais
     criado_em TIMESTAMPTZ DEFAULT now()
 );
--- Campos extra do formulário "Os meus animais" (frontend)
+-- Campos extra do formulário "Os meus animais" (frontend). As "notas" do formulário
+-- correspondem a observacoes do DER (não há coluna notas).
 ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS sexo VARCHAR(10);
 ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS peso_kg NUMERIC(5, 2);
 ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS vacinas TEXT;
-ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS notas TEXT;
 ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS foto_url TEXT;
+-- UC2.5: um animal com histórico de marcações é inativado, não apagado
+ALTER TABLE public."Animal" ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public."Animal" DROP COLUMN IF EXISTS notas;
 CREATE INDEX IF NOT EXISTS idx_animal_cliente ON public."Animal"(cliente_id);
-
+ 
 -- ----------------------------------------------------------
 -- 2. Avaliacao (de um serviço concluído OU de um produto comprado)
 -- ----------------------------------------------------------
@@ -54,17 +58,18 @@ CREATE TABLE IF NOT EXISTS public."Avaliacao" (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_avaliacao_marcacao ON public."Avaliacao"(cliente_id, marcacao_id) WHERE marcacao_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_avaliacao_produto  ON public."Avaliacao"(cliente_id, id_produto)  WHERE id_produto  IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_avaliacao_produto ON public."Avaliacao"(id_produto);
-
+ 
 -- ----------------------------------------------------------
 -- 3. Marcacao.animal_id
 -- ----------------------------------------------------------
 ALTER TABLE public."Marcacao" ADD COLUMN IF NOT EXISTS animal_id UUID
     REFERENCES public."Animal"(animal_id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_marcacao_animal ON public."Marcacao"(animal_id, data_hora);
-
+ 
 -- ----------------------------------------------------------
 -- 4. Se a versão anterior deste ficheiro já foi corrida: desfaz as restrições
---    de estado que obrigavam a nomes novos (o backend usa os nomes antigos).
+--    de estado que obrigavam a nomes novos e repõe os nomes que o backend usa.
+--    Quando não há nada a repor, estas instruções não fazem nada.
 -- ----------------------------------------------------------
 ALTER TABLE public."Marcacao" DROP CONSTRAINT IF EXISTS marcacao_estado_valido;
 ALTER TABLE public."Compra_Fornecedor" DROP CONSTRAINT IF EXISTS compra_estado_valido;
@@ -75,13 +80,25 @@ UPDATE public."Marcacao" SET estado = CASE estado
         ELSE estado END
 WHERE estado IN ('confirmado', 'concluido', 'cancelado');
 UPDATE public."Compra_Fornecedor" SET estado = 'recebido' WHERE estado = 'entregue';
+-- (as reservas não pagas que a versão anterior passou de "expirada" a "cancelado"
+--  ficam como "cancelada": o resultado para o cliente é o mesmo, o horário está livre)
 DROP VIEW IF EXISTS public.v_avaliacao_produto;
-
+ 
 -- ----------------------------------------------------------
 -- 5. Média das avaliações por produto (catálogo / chatbot)
 -- ----------------------------------------------------------
-CREATE VIEW public.v_avaliacao_produto AS
+CREATE VIEW public.v_avaliacao_produto WITH (security_invoker = true) AS
 SELECT id_produto, ROUND(AVG(nota)::numeric, 1) AS media, COUNT(*) AS total
 FROM public."Avaliacao"
 WHERE id_produto IS NOT NULL
 GROUP BY id_produto;
+ 
+-- ----------------------------------------------------------
+-- 6. Segurança: RLS ativo e sem policies -> a chave pública (anon/authenticated)
+--    não lê nem altera animais e avaliações. O backend usa a service_role,
+--    que ignora o RLS, por isso não é afetado.
+-- ----------------------------------------------------------
+ALTER TABLE public."Animal"    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."Avaliacao" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.v_avaliacao_produto FROM anon, authenticated;
+ 
