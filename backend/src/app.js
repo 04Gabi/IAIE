@@ -13,6 +13,7 @@ import managerRoutes from "./routes/manager.js";
 import adminRoutes from "./routes/admin.js";
 import animalsRoutes from "./routes/animals.js";
 import reviewsRoutes from "./routes/reviews.js";
+import postalCodesRoutes from "./routes/postalCodes.js";
 
 export const app = express();
 
@@ -49,6 +50,7 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/manager", managerRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewsRoutes);
+app.use("/api/postal-codes", postalCodesRoutes);
 
 app.use((req, _res, next) => next(new HttpError(404, `Rota não encontrada: ${req.method} ${req.path}`)));
 

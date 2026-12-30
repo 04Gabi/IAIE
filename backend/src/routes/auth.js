@@ -37,7 +37,7 @@ function respostaSessao(session, perfil) {
  */
 router.post("/signup", async (req, res) => {
   const b = req.body ?? {};
-  requireFields(b, ["nome", "email", "password", "nif"]);
+  requireFields(b, ["nome", "email", "password", "nif", "codigo_postal", "cidade"]);
   const email = String(b.email).trim().toLowerCase();
   const nif = String(b.nif).trim();
 
