@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import { useAuth } from "../auth/AuthContext";
 import { paginaInicialDe } from "../auth/perfis";
 import { ESPECIES } from "../lib/animais";
+import { api } from "../lib/api";
 import caoLaco from "../assets/registo/cao-laco.png";
 import "./LoginPage.css";
 import "./RegistoPage.css";
@@ -30,7 +31,8 @@ function validar(d) {
   if (!nifValido(d.nif)) erros.nif = "NIF inválido. Verifique os 9 dígitos.";
   if (d.telemovel && !/^9\d{8}$/.test(d.telemovel)) erros.telemovel = "Telemóvel com 9 dígitos, a começar por 9.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) erros.email = "E-mail inválido.";
-  if (d.codigo_postal && !/^\d{4}-\d{3}$/.test(d.codigo_postal)) erros.codigo_postal = "Formato 0000-000.";
+  if (!/^\d{4}-\d{3}$/.test(d.codigo_postal)) erros.codigo_postal = "Indique o código postal (0000-000).";
+  if (!d.cidade.trim()) erros.cidade = "Indique a cidade.";
   if (d.password.length < 8) erros.password = "Mínimo 8 caracteres.";
   if (d.confirmar !== d.password) erros.confirmar = "As palavras-passe não coincidem.";
   if (!d.rgpd) erros.rgpd = "Tem de aceitar a Política de Privacidade.";
@@ -151,6 +153,8 @@ export default function RegistoPage() {
   const [aEnviar, setAEnviar] = useState(false);
   const [passo, setPasso] = useState(1);
   const [aviso, setAviso] = useState("");
+  const [cpInexistente, setCpInexistente] = useState("");
+  const ultimoCp = useRef("");
 
   // Quem já tem sessão não se regista outra vez
   if (user && passo === 1 && !aEnviar) return <Navigate to={paginaInicialDe(user.role)} replace />;
@@ -161,10 +165,33 @@ export default function RegistoPage() {
     if (erros[campo]) setErros((atual) => ({ ...atual, [campo]: undefined }));
   };
 
+  // Código postal completo: pergunta a cidade ao backend, que consulta a geoapi.pt
+  async function mudarCodigoPostal(e) {
+    const n = soDigitos(e.target.value).slice(0, 7);
+    const cp = n.length > 4 ? `${n.slice(0, 4)}-${n.slice(4)}` : n;
+    ultimoCp.current = cp;
+    setD((atual) => ({ ...atual, codigo_postal: cp }));
+    setErros((atual) => ({ ...atual, codigo_postal: undefined }));
+    if (n.length !== 7) return;
+
+    setD((atual) => ({ ...atual, cidade: "" })); // não deixar a cidade do código anterior
+    try {
+      const r = await api(`/api/postal-codes/${cp}`);
+      if (ultimoCp.current !== cp || !r.cidade) return; // entretanto o código mudou
+      setD((atual) => ({ ...atual, cidade: r.cidade }));
+      setErros((atual) => ({ ...atual, cidade: undefined }));
+    } catch (err) {
+      if (ultimoCp.current !== cp || err.status !== 404) return; // API em baixo: escreve-se a cidade à mão
+      setCpInexistente(cp);
+      setErros((atual) => ({ ...atual, codigo_postal: "Este código postal não existe." }));
+    }
+  }
+
   async function submeter(e) {
     e.preventDefault();
     setErroGeral("");
     const novos = validar(d);
+    if (d.codigo_postal && d.codigo_postal === cpInexistente) novos.codigo_postal = "Este código postal não existe.";
     setErros(novos);
     if (Object.keys(novos).length) return;
 
@@ -262,10 +289,7 @@ export default function RegistoPage() {
                     autoComplete="postal-code"
                     maxLength={8}
                     placeholder="0000-000"
-                    onChange={mudar("codigo_postal", (v) => {
-                      const n = soDigitos(v).slice(0, 7);
-                      return n.length > 4 ? `${n.slice(0, 4)}-${n.slice(4)}` : n;
-                    })}
+                    onChange={mudarCodigoPostal}
                   />
                 </Campo>
                 <Campo id="cidade" rotulo="Cidade" erro={erros.cidade}>
