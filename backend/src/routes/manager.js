@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { db } from "../lib/supabase.js";
 import { badRequest, check, conflict, notFound, requireFields } from "../lib/errors.js";
 import { intervalo, ocupaAgenda, sobrepoe } from "../lib/agenda.js";
+import { enviarEncomenda } from "../lib/compras.js";
 import { SELECT_MARCACAO } from "../lib/marcacoes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
@@ -137,12 +138,12 @@ router.post("/purchases", async (req, res) => {
     throw conflict("Já existe uma compra pendente para este produto (envia forcar: true para duplicar).", { pedido_id: pendente[0].pedido_id });
   }
 
-  res.status(201).json(
-    check(
-      await db.from("Compra_Fornecedor").insert({ id_produto: p.id_produto, fornecedor_id: fornecedorId, quantidade_pedida: qtd, estado: "pendente" }).select().single(),
-      "Compra_Fornecedor"
-    )
+  const criado = check(
+    await db.from("Compra_Fornecedor").insert({ id_produto: p.id_produto, fornecedor_id: fornecedorId, quantidade_pedida: qtd, estado: "pendente" }).select().single(),
+    "Compra_Fornecedor"
   );
+  enviarEncomenda(criado.pedido_id);
+  res.status(201).json(criado);
 });
 
 /** PATCH /api/manager/purchases/:id/receive  body: { armazem_id } -> dá entrada do stock */

@@ -19,8 +19,14 @@ export function calcularTotais(linhas, taxa = config.moloni.taxValue) {
   return { subtotal: cent(subtotal), iva: cent(iva), total: cent(subtotal + iva), taxa_iva: taxa };
 }
 
+// Nome da linha na fatura: o produto, ou o serviço com a duração e a data.
+export const nomeItem = (i) =>
+  i.Produto?.nome ??
+  `${i.Marcacao?.Servico?.descricao ?? "Serviço"} ${Number(i.Marcacao?.duracao_horas ?? 1)}h (${new Date(i.Marcacao?.data_hora).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })})`;
+
 /**
- * Pede ao WF3 (webhook "emitir-fatura") a Fatura-Recibo de uma Fatura já paga
+ * Pede ao WF3 (webhook "emitir-fatura") o documento Moloni de uma Fatura já paga
+ * (Documento Interno ou Fatura-Recibo, conforme MOLONI_DOCUMENT_TYPE)
  * e guarda o número/ID do Moloni. Idempotente: não emite duas vezes.
  */
 export async function emitirFaturaMoloni(faturaId) {
@@ -45,14 +51,17 @@ export async function emitirFaturaMoloni(faturaId) {
     moloni_customer_id: f.Cliente?.moloni_customer_id,
     document_set_id: config.moloni.documentSetId,
     payment_method_id: config.moloni.paymentMethodId,
+    document_status: config.moloni.documentStatus,
+    document_type: config.moloni.documentType,
     valor_total: Number(f.valor_total),
     observacoes: `Pagamento ${f.metodo_pagamento ?? ""} ref. ${f.stripe_payment_id ?? "-"}`,
     tax_id: config.moloni.taxId,
     tax_value: config.moloni.taxValue,
     itens: f.Item_Encomenda.map((i) => ({
       moloni_product_id: i.Produto?.moloni_product_id ?? i.Marcacao?.Servico?.moloni_product_id ?? null,
-      nome: i.Produto?.nome ??
-        `${i.Marcacao?.Servico?.descricao ?? "Serviço"} ${Number(i.Marcacao?.duracao_horas ?? 1)}h (${new Date(i.Marcacao?.data_hora).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })})`,
+      nome: nomeItem(i),
+      referencia: i.Produto?.referencia ?? null, // código do artigo no SAP (TUTTI-...)
+      tem_stock: Boolean(i.Produto), // o WF3 só desconta stock de produtos, não de serviços
       quantidade: i.quantidade,
       preco_unitario: Number(i.preco_unitario),
     })),
@@ -66,7 +75,7 @@ export async function emitirFaturaMoloni(faturaId) {
         .update({
           estado_faturacao: "emitida",
           moloni_invoice_id: String(r.document_id),
-          numero_documento: r.numero_documento ?? `FR ${r.document_id}`,
+          numero_documento: r.numero_documento ?? `Doc. ${r.document_id}`,
         })
         .eq("fatura_id", faturaId)
         .select()

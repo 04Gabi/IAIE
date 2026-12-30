@@ -42,7 +42,7 @@
     },
     {
       "parameters": {
-        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/ServiceCollection?$filter=substringof('PRODUCT',TechnicalServiceName) or substringof('MATERIAL',TechnicalServiceName)&$format=json",
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/UI_PRODUCTLIST/ProductList?$filter=startswith(Product,'TUTTI-')&$select=Product,ProductDescription,ProductType&$top=500&$format=json",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBasicAuth",
         "sendHeaders": true,
@@ -77,7 +77,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const resultados = $input.first().json.d?.results || [];\n\nif (resultados.length === 0) {\n  return [];\n}\n\nreturn resultados.map(prod => {\n  const descricoes = prod.to_Description?.results || [];\n  const descPT = descricoes.find(d => d.Language === 'PT') || descricoes.find(d => d.Language === 'EN') || descricoes[0];\n  \n  return {\n    json: {\n      referencia: String(prod.Product || '').trim(),\n      nome: descPT?.ProductDescription || prod.Product || 'Artigo TuttiPet',\n      preco: Number(prod.StandardPrice || 15.00),\n      stock_minimo: 5\n    }\n  };\n});"
+        "jsCode": "// So contam artigos com o prefixo TUTTI-; o codigo do SAP e a referencia em todas as plataformas.\n// O servico devolve uma linha por centro, por isso junta-se por produto.\nconst PREFIXO = 'TUTTI-';\nconst corpo = $input.first().json;\nif (!Array.isArray(corpo.d?.results)) {\n  throw new Error('Resposta inesperada do SAP ao listar produtos.');\n}\n\nconst porReferencia = new Map();\nfor (const prod of corpo.d.results) {\n  const referencia = String(prod.Product || '').trim();\n  if (!referencia.startsWith(PREFIXO) || referencia === PREFIXO || porReferencia.has(referencia)) continue;\n  porReferencia.set(referencia, {\n    referencia,\n    nome: String(prod.ProductDescription || '').trim() || referencia\n  });\n}\n\nreturn [...porReferencia.values()].map(json => ({ json }));"
       },
       "id": "bf8b9657-e00d-49d0-8db0-cdc4a569aeef",
       "name": "Normalizar Produtos SAP",
@@ -106,8 +106,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        112,
-        -16
+        768,
+        -112
       ],
       "credentials": {
         "supabaseApi": {
@@ -130,20 +130,27 @@
             },
             {
               "name": "reference",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.referencia }}"
             }
           ]
         },
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
       },
       "id": "486776fe-9476-4da5-8d5d-43604c7f3ac4",
       "name": "Moloni - Verificar Referencia",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        320,
-        -16
-      ]
+        976,
+        -112
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -157,12 +164,11 @@
           "conditions": [
             {
               "id": "cond-existe-moloni",
-              "leftValue": "={{ $json.product_id }}",
-              "rightValue": "",
+              "leftValue": "={{ Number([].concat($json.body ?? []).find(x => x?.reference === $('Cruzar com Supabase').item.json.referencia)?.product_id || 0) }}",
+              "rightValue": 0,
               "operator": {
                 "type": "number",
-                "operation": "exists",
-                "singleValue": true
+                "operation": "gt"
               }
             }
           ],
@@ -175,8 +181,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        544,
-        -16
+        1408,
+        -112
       ]
     },
     {
@@ -193,7 +199,7 @@
             },
             {
               "name": "product_id",
-              "value": "={{ $json.product_id }}"
+              "value": "={{ [].concat($json.body ?? []).find(x => x?.reference === $('Cruzar com Supabase').item.json.referencia).product_id }}"
             },
             {
               "name": "category_id",
@@ -201,23 +207,23 @@
             },
             {
               "name": "type",
-              "value": "2"
+              "value": "1"
             },
             {
               "name": "name",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.nome }}"
             },
             {
               "name": "summary",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.nome }}"
             },
             {
               "name": "reference",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.referencia }}"
             },
             {
               "name": "price",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.preco }}"
             },
             {
               "name": "unit_id",
@@ -225,7 +231,11 @@
             },
             {
               "name": "has_stock",
-              "value": "0"
+              "value": "1"
+            },
+            {
+              "name": "at_product_category",
+              "value": "M"
             },
             {
               "name": "taxes[0][tax_id]",
@@ -245,16 +255,23 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
       },
       "id": "dd3c7a66-0d22-4e39-8035-dc293e377243",
       "name": "Moloni - Atualizar Artigo",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        784,
-        -112
-      ]
+        1632,
+        -208
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -274,23 +291,23 @@
             },
             {
               "name": "type",
-              "value": "2"
+              "value": "1"
             },
             {
               "name": "name",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.nome }}"
             },
             {
               "name": "summary",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.nome }}"
             },
             {
               "name": "reference",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.referencia }}"
             },
             {
               "name": "price",
-              "value": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+              "value": "={{ $('Cruzar com Supabase').item.json.preco }}"
             },
             {
               "name": "unit_id",
@@ -298,7 +315,15 @@
             },
             {
               "name": "has_stock",
+              "value": "1"
+            },
+            {
+              "name": "stock",
               "value": "0"
+            },
+            {
+              "name": "at_product_category",
+              "value": "M"
             },
             {
               "name": "taxes[0][tax_id]",
@@ -318,16 +343,23 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
       },
       "id": "0c9ef001-19a6-4146-9a49-94745fe017a6",
       "name": "Moloni - Criar Artigo",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        784,
-        112
-      ]
+        1632,
+        0
+      ],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -336,29 +368,17 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "referencia",
+              "keyName": "id_produto",
               "condition": "eq",
-              "keyValue": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+              "keyValue": "={{ $('Cruzar com Supabase').item.json.id_produto }}"
             }
           ]
         },
         "fieldsUi": {
           "fieldValues": [
             {
-              "fieldId": "nome",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
-            },
-            {
-              "fieldId": "preco",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
-            },
-            {
-              "fieldId": "stock_minimo",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.stock_minimo }}"
-            },
-            {
               "fieldId": "moloni_product_id",
-              "fieldValue": "={{ String($('Moloni - Verificar Referencia').item.json.product_id) }}"
+              "fieldValue": "={{ String($json.body.product_id) }}"
             }
           ]
         }
@@ -368,7 +388,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1040,
+        2064,
         -112
       ],
       "credentials": {
@@ -385,23 +405,23 @@
           "fieldValues": [
             {
               "fieldId": "nome",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.nome }}"
+              "fieldValue": "={{ $json.nome }}"
             },
             {
               "fieldId": "referencia",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.referencia }}"
+              "fieldValue": "={{ $json.referencia }}"
             },
             {
               "fieldId": "preco",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.preco }}"
+              "fieldValue": "={{ $json.preco }}"
             },
             {
               "fieldId": "stock_minimo",
-              "fieldValue": "={{ $('Normalizar Produtos SAP').item.json.stock_minimo }}"
+              "fieldValue": "5"
             },
             {
-              "fieldId": "moloni_product_id",
-              "fieldValue": "={{ String($json.product_id) }}"
+              "fieldId": "ativo",
+              "fieldValue": "={{ false }}"
             }
           ]
         }
@@ -411,7 +431,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1040,
+        768,
         112
       ],
       "credentials": {
@@ -420,6 +440,265 @@
           "name": "Supabase account"
         }
       }
+    },
+    {
+      "id": "8042aa8f-1675-4eb2-a6ec-4901f239962e",
+      "name": "Supabase - Ler Produtos",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -16
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "Produto",
+        "returnAll": true,
+        "filterType": "none"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "792bfc05-6f9c-42f6-8529-994d57850b25",
+      "name": "Cruzar com Supabase",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        -16
+      ],
+      "parameters": {
+        "jsCode": "// Existentes: nome e preco vem do Supabase (o SAP nao tem preco de venda).\n// Novos: entram inativos e com preco 0, ate alguem definir o preco.\n// A referencia (TUTTI-...) tem de ser igual no SAP, no Supabase e no Moloni.\nconst existentes = new Map();\nfor (const { json: p } of $('Supabase - Ler Produtos').all()) {\n  if (p.referencia) existentes.set(String(p.referencia).trim(), p);\n}\n\n// Stock total por produto (soma dos armazens)\nconst stock = new Map();\nfor (const { json: s } of $('Supabase - Ler Stock').all()) {\n  if (s.id_produto) stock.set(s.id_produto, (stock.get(s.id_produto) || 0) + Number(s.quantidade));\n}\n\nconst saida = [];\nfor (const { json: sap } of $('Normalizar Produtos SAP').all()) {\n  const atual = existentes.get(sap.referencia);\n  if (!atual) {\n    saida.push({ json: { existe: false, referencia: sap.referencia, nome: sap.nome, preco: 0 } });\n    continue;\n  }\n  const preco = Number(atual.preco);\n  // Sem preco de venda ou inativo: nao vai para o Moloni.\n  if (!(preco > 0) || atual.ativo === false) continue;\n  saida.push({ json: { existe: true, id_produto: atual.id_produto, referencia: sap.referencia, nome: atual.nome, preco, stock: stock.get(atual.id_produto) || 0 } });\n}\nreturn saida;"
+      }
+    },
+    {
+      "id": "21fd20e6-d161-47b4-bcb5-fa909538a5f4",
+      "name": "Existe no Supabase?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        544,
+        -16
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-existe-supabase",
+              "leftValue": "={{ $json.existe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0d78df5a-efe8-4545-977a-e5c3db925ce5",
+      "name": "Moloni respondeu?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -112
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-moloni-ok",
+              "leftValue": "={{ $json.body != null && [].concat($json.body).every(x => !!x?.product_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8a4250fa-3d14-45e2-af28-1ad5b15893fb",
+      "name": "Moloni devolveu ID?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        1856,
+        -112
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-moloni-id",
+              "leftValue": "={{ Number($json.body?.product_id || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b2f0c001-0000-4000-8000-000000000201",
+      "name": "Supabase - Ler Stock",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        216,
+        160
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "Stock_Armazem",
+        "returnAll": true,
+        "filterType": "none"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// O stock do Supabase manda: a diferenca para o Moloni vira um movimento de acerto.\nconst ref = $('Cruzar com Supabase').item.json;\nconst antes = [].concat($('Moloni - Verificar Referencia').item.json.body ?? []).find(x => x?.reference === ref.referencia);\nconst noMoloni = Number(antes?.has_stock) === 1 ? Number(antes.stock || 0) : 0;\nreturn { json: {\n  product_id: $json.body.product_id,\n  referencia: ref.referencia,\n  diferenca: Number(ref.stock) - noMoloni,\n  movement_date: new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }),\n} };"
+      },
+      "id": "b2f0c001-0000-4000-8000-000000000202",
+      "name": "Calcular Acerto de Stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-acerto-stock",
+              "leftValue": "={{ $json.diferenca }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2f0c001-0000-4000-8000-000000000203",
+      "name": "Stock diferente?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/productStocks/insert/?access_token={{ $('Obter Token Moloni').first().json.access_token }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "product_id",
+              "value": "={{ $json.product_id }}"
+            },
+            {
+              "name": "qty",
+              "value": "={{ $json.diferenca }}"
+            },
+            {
+              "name": "movement_date",
+              "value": "={{ $json.movement_date }}"
+            },
+            {
+              "name": "notes",
+              "value": "Acerto automatico com o Supabase (WF2)"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1200
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "b2f0c001-0000-4000-8000-000000000204",
+      "name": "Moloni - Acertar Stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        80
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -456,33 +735,11 @@
         ]
       ]
     },
-    "Normalizar Produtos SAP": {
-      "main": [
-        [
-          {
-            "node": "Obter Token Moloni",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Obter Token Moloni": {
       "main": [
         [
           {
             "node": "Moloni - Verificar Referencia",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Moloni - Verificar Referencia": {
-      "main": [
-        [
-          {
-            "node": "Produto Existe no Moloni?",
             "type": "main",
             "index": 0
           }
@@ -507,11 +764,84 @@
         ]
       ]
     },
+    "Normalizar Produtos SAP": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Ler Produtos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Ler Produtos": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Ler Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cruzar com Supabase": {
+      "main": [
+        [
+          {
+            "node": "Existe no Supabase?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existe no Supabase?": {
+      "main": [
+        [
+          {
+            "node": "Obter Token Moloni",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Criar Produto Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Verificar Referencia": {
+      "main": [
+        [
+          {
+            "node": "Moloni respondeu?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni respondeu?": {
+      "main": [
+        [
+          {
+            "node": "Produto Existe no Moloni?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Moloni - Atualizar Artigo": {
       "main": [
         [
           {
-            "node": "Update Produto Supabase",
+            "node": "Moloni devolveu ID?",
             "type": "main",
             "index": 0
           }
@@ -522,7 +852,56 @@
       "main": [
         [
           {
-            "node": "Criar Produto Supabase",
+            "node": "Moloni devolveu ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni devolveu ID?": {
+      "main": [
+        [
+          {
+            "node": "Update Produto Supabase",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Calcular Acerto de Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Ler Stock": {
+      "main": [
+        [
+          {
+            "node": "Cruzar com Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Acerto de Stock": {
+      "main": [
+        [
+          {
+            "node": "Stock diferente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stock diferente?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Acertar Stock",
             "type": "main",
             "index": 0
           }
@@ -532,19 +911,22 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": true
   },
   "meta": {
-    "templateCredsSetupCompleted": true
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
   },
   "nodeGroups": [],
-  "activeVersionId": "056ccf8c-f97d-45fe-9b19-f35f4780d567",
-  "versionCounter": 15,
+  "activeVersionId": "83835711-d51a-40e1-8d56-5d20869e833e",
+  "versionCounter": 18,
   "sourceWorkflowId": null,
   "tags": [],
   "versionMetadata": {
-    "name": "Version 056ccf8c",
-    "description": ""
+    "name": "Referencia TUTTI- em todas as plataformas",
+    "description": "A referência do artigo é o código do SAP, igual no Supabase e no Moloni; artigos sem o prefixo são ignorados."
   },
   "pinData": {}
 }

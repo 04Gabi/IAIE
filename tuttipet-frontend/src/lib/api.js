@@ -24,6 +24,8 @@ export async function api(caminho, { token, method = "GET", body } = {}) {
     throw new ApiError(0, "Não foi possível contactar o servidor. O backend está a correr?");
   }
 
+  if (res.ok && res.headers.get("Content-Type")?.startsWith("application/pdf")) return res.blob();
+
   const dados = await res.json().catch(() => null);
   // Sem resposta JSON e 502/503/504: é o proxy do Vite a dizer que o backend não está a correr
   if (!dados && [502, 503, 504].includes(res.status)) {

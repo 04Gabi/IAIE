@@ -44,7 +44,7 @@ export function LinhaMarcacao({ m }) {
   );
 }
 
-/** Pede ao backend o link do PDF (Moloni) e abre-o num separador novo. */
+/** Abre o PDF num separador novo: o do Moloni (link) ou o de demonstração (ficheiro). */
 export function BotaoPdf({ fatura }) {
   const { pedido } = useAuth();
   const [erro, setErro] = useState("");
@@ -60,7 +60,8 @@ export function BotaoPdf({ fatura }) {
     // Abre já o separador (os browsers bloqueiam janelas abertas depois de um pedido)
     const janela = window.open("", "_blank");
     try {
-      const { url } = await pedido(`/api/invoices/${fatura.fatura_id}/pdf`);
+      const r = await pedido(`/api/invoices/${fatura.fatura_id}/pdf`);
+      const url = r instanceof Blob ? URL.createObjectURL(r) : r.url;
       if (janela) janela.location.href = url;
       else window.location.href = url;
     } catch (e) {
@@ -73,7 +74,7 @@ export function BotaoPdf({ fatura }) {
 
   return (
     <button type="button" className="link-pdf" onClick={abrir} disabled={aAbrir} title={erro || undefined}>
-      {erro ? "PDF indisponível" : aAbrir ? "A abrir…" : "Fatura-recibo (PDF)"}
+      {erro ? "PDF indisponível" : aAbrir ? "A abrir…" : "Fatura (PDF)"}
     </button>
   );
 }

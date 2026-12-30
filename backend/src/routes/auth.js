@@ -1,7 +1,7 @@
 // Módulo 1 - Registo e autenticação (UC1.1 registo, UC1.2 login)
 import { Router } from "express";
 import { authClient, db } from "../lib/supabase.js";
-import { badRequest, check, conflict, requireFields, unauthorized } from "../lib/errors.js";
+import { badRequest, check, conflict, erroSessao, requireFields, unauthorized } from "../lib/errors.js";
 import { validarNIF } from "../lib/nif.js";
 import { chamarWebhook } from "../lib/n8n.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -106,7 +106,7 @@ router.post("/signin", async (req, res) => {
     email: String(req.body.email).trim().toLowerCase(),
     password: req.body.password,
   });
-  if (error) throw unauthorized("Email ou password incorretos.");
+  if (error) throw erroSessao(error, "Email ou password incorretos.");
 
   const perfil = await perfilDe(data.user.id);
   if (!perfil) throw unauthorized("Conta sem perfil na Tutti Pet. Contacta o administrador.");
@@ -117,7 +117,7 @@ router.post("/signin", async (req, res) => {
 router.post("/refresh", async (req, res) => {
   requireFields(req.body, ["refresh_token"]);
   const { data, error } = await authClient.auth.refreshSession({ refresh_token: req.body.refresh_token });
-  if (error) throw unauthorized();
+  if (error) throw erroSessao(error);
   res.json(respostaSessao(data.session, await perfilDe(data.user.id)));
 });
 

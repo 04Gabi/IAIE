@@ -1,5 +1,5 @@
 import { db } from "../lib/supabase.js";
-import { check, forbidden, unauthorized } from "../lib/errors.js";
+import { check, erroSessao, forbidden, unauthorized } from "../lib/errors.js";
 
 // Valida o token "Authorization: Bearer <access_token>" emitido pelo Supabase Auth
 // e coloca em req.user: { id, email, role, cliente_id, cod_func }.
@@ -9,7 +9,8 @@ export async function requireAuth(req, _res, next) {
   if (!token) throw unauthorized("Falta o token de sessão (Authorization: Bearer ...).");
 
   const { data, error } = await db.auth.getUser(token);
-  if (error || !data?.user) throw unauthorized();
+  if (error) throw erroSessao(error);
+  if (!data?.user) throw unauthorized();
 
   const perfil = check(
     await db.from("Perfil").select("role, cliente_id, cod_func").eq("user_id", data.user.id).maybeSingle(),

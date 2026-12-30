@@ -167,7 +167,7 @@ function CartaoFaturacao() {
             <input value={morada} readOnly />
           </label>
           <p className="nota-c">
-            A fatura-recibo é emitida com estes dados. Para os alterar, vá a{" "}
+            A fatura é feita com estes dados. Para os alterar, vá a{" "}
             <Link to="/conta/dados" className="link-c">Os meus dados</Link>.
           </p>
         </>
@@ -196,7 +196,7 @@ function Confirmacao({ resultado }) {
         </div>
       ) : (
         <div className="aviso-c aviso-c--ok">
-          <strong>Fatura-Recibo {fatura?.numero_documento ?? ""} emitida no Moloni.</strong>
+          <strong>Documento {fatura?.numero_documento ?? ""} criado no Moloni.</strong>
           <BotaoPdf fatura={fatura} />
         </div>
       )}
@@ -360,8 +360,8 @@ export default function CarrinhoPage() {
           )}
 
           <p className="nota-c">
-            Modo de demonstração: o pagamento é simulado. Ao pagar, emitimos a fatura-recibo no Moloni
-            automaticamente e confirmamos as marcações.
+            Modo de demonstração: o pagamento é simulado. Ao pagar, criamos o documento no Moloni
+            automaticamente e confirmamos as marcações. A fatura em PDF não tem validade fiscal.
           </p>
         </aside>
       </div>

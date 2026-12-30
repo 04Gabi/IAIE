@@ -37,8 +37,10 @@ export async function moloniPost(endpoint, params, { operacao = endpoint } = {})
   });
   const body = await res.json().catch(() => ({}));
 
-  // O Moloni devolve 200 mesmo com erros de validação (array de erros ou {error}).
-  const falhou = !res.ok || body?.error || (Array.isArray(body) && body[0]?.code) || body?.valid === 0;
+  // O Moloni devolve 200 mesmo com erros de validação: {error}, valid 0 ou um array
+  // de erros, em texto ("5 product_id") ou com {code}.
+  const falhou =
+    !res.ok || body?.error || body?.valid === 0 || (Array.isArray(body) && (typeof body[0] === "string" || body[0]?.code));
   if (falhou) {
     const msg = `Moloni ${endpoint} falhou: ${JSON.stringify(body).slice(0, 300)}`;
     await registarLog({ operacao, sistema: "moloni", estado: "erro", payload, resposta: body, mensagem_erro: msg });
@@ -62,7 +64,8 @@ export async function guardarServicoMoloni(servico) {
     type: 2, // 2 = serviço
     name: servico.descricao,
     summary: `Serviço Tutti Pet (${servico.categoria_animal || "geral"})`,
-    reference: `SRV-${servico.servico_id.slice(0, 8).toUpperCase()}`,
+    // o fim do UUID: os serviços de teste começam todos por 7e570000
+    reference: `SRV-${servico.servico_id.slice(-8).toUpperCase()}`,
     price: Number(servico.preco_hora).toFixed(2),
     unit_id: m.unitId,
     has_stock: 0,
@@ -74,5 +77,6 @@ export async function guardarServicoMoloni(servico) {
     return servico.moloni_product_id;
   }
   const criado = await moloniPost("products/insert", artigo, { operacao: "moloni-servico" });
+  if (!criado.product_id) throw badGateway("O Moloni não devolveu o código do serviço.", criado);
   return String(criado.product_id);
 }

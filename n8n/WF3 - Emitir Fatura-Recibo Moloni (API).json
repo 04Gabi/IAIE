@@ -1,4 +1,5 @@
 {
+  "id": "WF3emitirFatura1",
   "name": "WF3 - Emitir Fatura-Recibo Moloni (API)",
   "nodes": [
     {
@@ -48,33 +49,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Payload enviado pela API (backend/src/lib/faturacao.js)\nconst p = $('Webhook').first().json.body;\nconst token = $('Obter Token Moloni').first().json.access_token;\nconst hoje = new Date().toISOString().slice(0, 10);\n\nif (!p.moloni_customer_id) throw new Error('Cliente sem moloni_customer_id');\nif (!p.document_set_id || !p.payment_method_id) throw new Error('Falta MOLONI_DOCUMENT_SET_ID / MOLONI_PAYMENT_METHOD_ID no .env do backend');\nconst semArtigo = (p.itens || []).filter(i => !i.moloni_product_id);\nif (semArtigo.length) throw new Error('Artigos sem moloni_product_id: ' + semArtigo.map(i => i.nome).join(', '));\n\nconst campos = {\n  company_id: '402203',\n  date: hoje,\n  expiration_date: hoje,\n  document_set_id: p.document_set_id,\n  customer_id: p.moloni_customer_id,\n  notes: p.observacoes || '',\n  status: 1,\n  'payments[0][payment_method_id]': p.payment_method_id,\n  'payments[0][date]': hoje,\n  'payments[0][value]': Number(p.valor_total).toFixed(2),\n};\np.itens.forEach((it, i) => {\n  campos[`products[${i}][product_id]`] = it.moloni_product_id;\n  campos[`products[${i}][name]`] = it.nome;\n  campos[`products[${i}][qty]`] = it.quantidade;\n  campos[`products[${i}][price]`] = Number(it.preco_unitario).toFixed(2);\n  campos[`products[${i}][taxes][0][tax_id]`] = p.tax_id;\n  campos[`products[${i}][taxes][0][value]`] = p.tax_value;\n  campos[`products[${i}][taxes][0][order]`] = 1;\n  campos[`products[${i}][taxes][0][cumulative]`] = 0;\n});\n\n// form-urlencoded com TODOS os campos (o WF3 antigo só enviava o primeiro)\nconst form = Object.entries(campos)\n  .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v)))\n  .join('&');\n\nreturn [{ json: { access_token: token, form, fatura_id: p.fatura_id } }];"
+        "jsCode": "// Payload enviado pela API (backend/src/lib/faturacao.js)\nconst p = $('Webhook').first().json.body || {};\nconst itens = p.itens || [];\nconst erro = (message) => [{ json: { ok: false, message } }];\n\nif (!p.fatura_id) return erro('Falta o fatura_id');\nif (!p.moloni_customer_id) return erro('Cliente sem moloni_customer_id');\n// Por omissão é um Documento Interno (não fiscal). A Fatura-Recibo só com a série comunicada à AT.\nconst tipos = {\n  'interno': { endpoint: 'internalDocuments', sigla: 'DI', nome: 'Documento Interno' },\n  'fatura-recibo': { endpoint: 'invoiceReceipts', sigla: 'FR', nome: 'Fatura-Recibo' },\n};\nconst tipoPedido = p.document_type || 'interno';\nconst tipo = tipos[tipoPedido];\nif (!tipo) return erro('MOLONI_DOCUMENT_TYPE inválido: ' + tipoPedido);\nif (!p.document_set_id) return erro('Falta MOLONI_DOCUMENT_SET_ID no .env do backend');\nif (tipoPedido === 'fatura-recibo' && !p.payment_method_id) return erro('Falta MOLONI_PAYMENT_METHOD_ID no .env do backend');\nif (!itens.length) return erro('Fatura sem artigos');\nconst semArtigo = itens.filter(i => !i.moloni_product_id);\nif (semArtigo.length) return erro('Artigos sem moloni_product_id: ' + semArtigo.map(i => i.nome).join(', '));\n\n// Data e hora de Lisboa, no formato AAAA-MM-DD HH:MM:SS\nconst agora = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' });\nconst hoje = agora.slice(0, 10);\n\nconst campos = {\n  company_id: '402203',\n  date: hoje,\n  expiration_date: hoje,\n  document_set_id: p.document_set_id,\n  customer_id: p.moloni_customer_id,\n  your_reference: p.fatura_id, // serve para não emitir o mesmo documento duas vezes\n  notes: p.observacoes || '',\n  status: Number(p.document_status) === 1 ? 1 : 0, // 0 = rascunho, 1 = fechada (definitiva)\n};\n// O Documento Interno não tem pagamentos: a referência do pagamento vai nas notas.\nif (tipoPedido === 'fatura-recibo') {\n  campos['payments[0][payment_method_id]'] = p.payment_method_id;\n  campos['payments[0][date]'] = agora;\n  campos['payments[0][value]'] = Number(p.valor_total).toFixed(2);\n}\nitens.forEach((it, i) => {\n  campos[`products[${i}][product_id]`] = it.moloni_product_id;\n  campos[`products[${i}][name]`] = it.nome;\n  campos[`products[${i}][qty]`] = it.quantidade;\n  campos[`products[${i}][price]`] = Number(it.preco_unitario).toFixed(2);\n  campos[`products[${i}][taxes][0][tax_id]`] = p.tax_id;\n  campos[`products[${i}][taxes][0][value]`] = p.tax_value;\n  campos[`products[${i}][taxes][0][order]`] = 1;\n  campos[`products[${i}][taxes][0][cumulative]`] = 0;\n});\n\nconst form = Object.entries(campos)\n  .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v)))\n  .join('&');\n\nreturn [{ json: { ok: true, form, fatura_id: p.fatura_id, ...tipo } }];"
       },
-      "id": "a1f0c001-0000-4000-8000-000000000003",
-      "name": "Preparar Fatura-Recibo",
+      "id": "a1f0c001-0000-4000-8000-000000000101",
+      "name": "Preparar Documento",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         440,
-        0
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://api.moloni.pt/v1/invoiceReceipts/insert/?access_token={{ $json.access_token }}",
-        "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/x-www-form-urlencoded",
-        "body": "={{ $json.form }}",
-        "options": {}
-      },
-      "id": "a1f0c001-0000-4000-8000-000000000004",
-      "name": "Moloni - Emitir Fatura-Recibo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        660,
         0
       ]
     },
@@ -89,12 +71,12 @@
           },
           "conditions": [
             {
-              "id": "cond-moloni-ok",
-              "leftValue": "={{ $json.document_id }}",
+              "id": "a1f0c001-0000-4000-8000-000000000102",
+              "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
-                "type": "number",
-                "operation": "exists",
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             }
@@ -103,19 +85,218 @@
         },
         "options": {}
       },
-      "id": "a1f0c001-0000-4000-8000-000000000005",
-      "name": "Moloni aceitou?",
+      "id": "a1f0c001-0000-4000-8000-000000000103",
+      "name": "Pedido valido?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        880,
+        660,
         0
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://api.moloni.pt/v1/invoiceReceipts/getOne/?access_token={{ $('Preparar Fatura-Recibo').item.json.access_token }}",
+        "url": "=https://api.moloni.pt/v1/{{ $json.endpoint }}/getAll/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "your_reference",
+              "value": "={{ $json.fatura_id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3500,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000104",
+      "name": "Moloni - Procurar Documento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200
+    },
+    {
+      "parameters": {
+        "jsCode": "// Se a fatura já existir no Moloni (ex.: a resposta anterior perdeu-se), reutiliza-a.\nconst r = $input.first().json;\nconst id = $('Preparar Documento').first().json.fatura_id;\nif (r.statusCode !== 200 || !Array.isArray(r.body)) {\n  const motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\n  return [{ json: { acao: 'erro', message: 'O Moloni não deixou consultar os documentos: ' + motivo } }];\n}\nconst existente = r.body.find(d => d.your_reference === id);\nreturn [{ json: existente ? { acao: 'existe', document_id: existente.document_id } : { acao: 'emitir' } }];"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000105",
+      "name": "Avaliar Procura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c001-0000-4000-8000-000000000106",
+              "leftValue": "={{ $json.acao === 'emitir' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000107",
+      "name": "Emitir nova?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/{{ $('Preparar Documento').first().json.endpoint }}/insert/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/x-www-form-urlencoded",
+        "body": "={{ $('Preparar Documento').first().json.form }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000108",
+      "name": "Moloni - Emitir Documento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// O Moloni responde 200 mesmo com erros de validação: só há fatura se vier document_id.\nconst r = $input.first().json;\nconst documentId = r.body?.document_id;\nif (r.statusCode === 200 && documentId) return [{ json: { ok: true, document_id: documentId } }];\nconst motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\nreturn [{ json: { ok: false, message: 'O Moloni recusou o documento (' + $('Preparar Documento').first().json.nome + '): ' + motivo } }];"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000109",
+      "name": "Avaliar Emissao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c001-0000-4000-8000-000000000110",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000111",
+      "name": "Moloni aceitou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c001-0000-4000-8000-000000000112",
+              "leftValue": "={{ $json.acao === 'existe' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000113",
+      "name": "Ja existia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/{{ $('Preparar Documento').first().json.endpoint }}/getOne/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
         "sendBody": true,
         "contentType": "form-urlencoded",
         "bodyParameters": {
@@ -130,21 +311,47 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "timeout": 2500,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
       },
-      "id": "a1f0c001-0000-4000-8000-000000000006",
+      "id": "a1f0c001-0000-4000-8000-000000000114",
       "name": "Moloni - Obter Numero",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
+        2200,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1200
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rascunhos ainda não têm número: usa-se o ID do documento.\nconst d = $input.first().json.body || {};\nconst lado = $('Avaliar Procura').first().json;\nconst document_id = lado.document_id || $('Avaliar Emissao').first().json.document_id;\nconst { sigla, nome } = $('Preparar Documento').first().json;\nconst serie = d.document_set_name || d.document_set?.name || '';\nconst fechada = Number(d.status) === 1 && Number(d.number) > 0;\nreturn [{ json: {\n  status: 'sucesso',\n  fatura_id: $('Preparar Documento').first().json.fatura_id,\n  document_id,\n  tipo_documento: nome,\n  rascunho: d.status === undefined ? null : Number(d.status) === 0,\n  ja_existia: lado.acao === 'existe',\n  numero_documento: fechada ? sigla + ' ' + serie + '/' + d.number : (Number(d.status) === 0 ? 'Rascunho ' : '') + sigla + ' ' + document_id,\n} }];"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000115",
+      "name": "Preparar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
         -100
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { status: 'sucesso', fatura_id: $('Preparar Fatura-Recibo').item.json.fatura_id, document_id: $('Moloni - Emitir Fatura-Recibo').item.json.document_id, numero_documento: ($json.document_set_name || ($json.document_set && $json.document_set.name) || 'FR') + '/' + $json.number } }}",
+        "responseBody": "={{ $json }}",
         "options": {}
       },
       "id": "a1f0c001-0000-4000-8000-000000000007",
@@ -152,14 +359,14 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1320,
+        2640,
         -100
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { status: 'erro', message: 'Moloni recusou a Fatura-Recibo', moloni: $json } }}",
+        "responseBody": "={{ { status: 'erro', message: $json.message } }}",
         "options": {
           "responseCode": 502
         }
@@ -169,9 +376,187 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1100,
-        100
+        2200,
+        160
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Os rascunhos não movimentam stock no Moloni: a saída é registada à parte.\n// Se o documento já existia, a saída já foi feita (o WF2 acerta qualquer diferença).\nconst r = $('Preparar Resposta').first().json;\nif (r.rascunho !== true || r.ja_existia) return [];\nconst porArtigo = new Map();\nfor (const it of $('Webhook').first().json.body.itens) {\n  if (!it.tem_stock) continue;\n  porArtigo.set(it.moloni_product_id, (porArtigo.get(it.moloni_product_id) || 0) + Number(it.quantidade));\n}\nconst agora = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' });\nreturn [...porArtigo].map(([product_id, qtd]) => ({ json: { product_id, qty: -qtd, movement_date: agora, notes: 'Compra ' + r.fatura_id } }));"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000116",
+      "name": "Preparar Saida de Stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/productStocks/insert/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "product_id",
+              "value": "={{ $json.product_id }}"
+            },
+            {
+              "name": "qty",
+              "value": "={{ $json.qty }}"
+            },
+            {
+              "name": "movement_date",
+              "value": "={{ $json.movement_date }}"
+            },
+            {
+              "name": "notes",
+              "value": "={{ $json.notes }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1200
+            }
+          }
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000117",
+      "name": "Moloni - Saida de Stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        -100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Saída no SAP: movimento 201 para o centro de custo de vendas, um documento por compra.\n// Se o documento do Moloni já existia, a saída já foi pedida: não repetir.\nconst r = $('Preparar Resposta').first().json;\nif (r.ja_existia) return [];\nconst porArtigo = new Map();\nfor (const it of $('Webhook').first().json.body.itens) {\n  if (!it.tem_stock || !String(it.referencia || '').startsWith('TUTTI-')) continue;\n  porArtigo.set(it.referencia, (porArtigo.get(it.referencia) || 0) + Number(it.quantidade));\n}\nif (!porArtigo.size) return [];\nconst hoje = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 10) + 'T00:00:00';\nreturn [{ json: {\n  PostingDate: hoje,\n  DocumentDate: hoje,\n  MaterialDocumentHeaderText: 'Compra ' + r.fatura_id.slice(0, 8), // no máximo 25 caracteres\n  MatDocHeader2Items: [...porArtigo].map(([Material, qtd], i) => ({\n    MaterialDocumentItem: String(i + 1),\n    AssignmentReference: String(i + 1),\n    Plant: 'HD00',\n    StorageLocation: 'TG00',\n    StockTypeAssignmentReference: 'CurrentStock',\n    Material,\n    QuantityInEntryUnit: String(qtd),\n    EntryUnit: 'EA',\n    MovementType: '3', // código da app Manage Stock para o movimento 201\n    CostCenter: 'EUSA1000',\n    DocumentItemText: ('Compra ' + r.fatura_id).slice(0, 50),\n  })),\n} }];"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000118",
+      "name": "Preparar Saida SAP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_MATDOC_SRV/$metadata",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "Fetch"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000119",
+      "name": "SAP - Obter CSRF Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_MATDOC_SRV/MatDocHeaders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Preparar Saida SAP').first().json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000120",
+      "name": "SAP - Saida de Stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        120
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
     }
   ],
   "connections": {
@@ -190,25 +575,94 @@
       "main": [
         [
           {
-            "node": "Preparar Fatura-Recibo",
+            "node": "Preparar Documento",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Preparar Fatura-Recibo": {
+    "Preparar Documento": {
       "main": [
         [
           {
-            "node": "Moloni - Emitir Fatura-Recibo",
+            "node": "Pedido valido?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Moloni - Emitir Fatura-Recibo": {
+    "Pedido valido?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Procurar Documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Procurar Documento": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Procura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Procura": {
+      "main": [
+        [
+          {
+            "node": "Emitir nova?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emitir nova?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Emitir Documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ja existia?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Emitir Documento": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Emissao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Emissao": {
       "main": [
         [
           {
@@ -237,7 +691,36 @@
         ]
       ]
     },
+    "Ja existia?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Obter Numero",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Moloni - Obter Numero": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Resposta": {
       "main": [
         [
           {
@@ -247,10 +730,60 @@
           }
         ]
       ]
+    },
+    "Responder Sucesso": {
+      "main": [
+        [
+          {
+            "node": "Preparar Saida de Stock",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparar Saida SAP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Saida SAP": {
+      "main": [
+        [
+          {
+            "node": "SAP - Obter CSRF Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Obter CSRF Token": {
+      "main": [
+        [
+          {
+            "node": "SAP - Saida de Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Saida de Stock": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Saida de Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "availableInMCP": true
   },
   "pinData": {},
   "active": false

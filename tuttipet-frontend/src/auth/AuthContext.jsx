@@ -26,6 +26,10 @@ function guardar(sessao, persistente) {
   if (sessao) (persistente ? localStorage : sessionStorage).setItem(CHAVE, JSON.stringify(sessao));
 }
 
+// Só estas respostas querem dizer que a sessão já não serve. Uma falha de rede (0)
+// ou do servidor (5xx) é passageira e não pode obrigar o cliente a entrar outra vez.
+const sessaoRecusada = (e) => e.status === 401 || e.status === 403;
+
 export function AuthProvider({ children }) {
   const [sessao, setSessao] = useState(() => lerGuardada().sessao);
   const [pronto, setPronto] = useState(false);
@@ -60,7 +64,7 @@ export function AuthProvider({ children }) {
           const nova = await renovar();
           return await api(caminho, { ...opcoes, token: nova.access_token });
         } catch (e2) {
-          terminarSessao();
+          if (e2.status === 401) terminarSessao();
           throw e2;
         }
       }
@@ -77,8 +81,8 @@ export function AuthProvider({ children }) {
         try {
           const user = await pedido("/api/auth/me");
           if (ativo) definirSessao({ ...sessaoRef.current, user: { ...sessaoRef.current.user, ...user } });
-        } catch {
-          if (ativo) terminarSessao();
+        } catch (e) {
+          if (ativo && sessaoRecusada(e)) terminarSessao();
         }
       }
       if (ativo) setPronto(true);

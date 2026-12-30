@@ -165,7 +165,7 @@ export function Faturas() {
   const faturas = historico.dados?.faturas ?? [];
   return (
     <>
-      <TituloConta titulo="Faturas" descricao="Faturas-recibo de produtos e serviços, emitidas pelo Moloni." />
+      <TituloConta titulo="Faturas" descricao="Faturas de demonstração dos seus produtos e serviços, sem validade fiscal." />
       <Painel>
         <EstadoCarregamento {...historico} vazio={!faturas.length} mensagemVazio="Ainda não tem faturas.">
           <ul className="linhas">

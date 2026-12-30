@@ -1,0 +1,897 @@
+{
+  "id": "WF4encomendaForn",
+  "name": "WF4 - Encomenda a Fornecedor",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "encomendar-fornecedor",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000401",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a1f0c004-0000-4000-8000-00000000ff04"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "config_tokens",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "servico",
+              "keyValue": "moloni"
+            }
+          ]
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000402",
+      "name": "Obter Token Moloni",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "r5sQVCIxkieqrCLs",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Payload enviado pela API (backend/src/lib/encomenda.js)\nconst p = $('Webhook').first().json.body || {};\nconst f = p.fornecedor || {};\nconst itens = p.itens || [];\nconst erro = (message) => [{ json: { ok: false, message } }];\n\nif (!p.pedido_id) return erro('Falta o pedido_id');\nif (!f.nome || !/^\\d{9}$/.test(String(f.nif || ''))) return erro('Fornecedor sem nome ou sem NIF válido');\nif (!p.document_set_id) return erro('Falta MOLONI_DOCUMENT_SET_ID no .env do backend');\nif (!itens.length) return erro('Encomenda sem artigos');\nfor (const i of itens) {\n  if (!String(i.referencia || '').startsWith('TUTTI-')) return erro('Artigo sem o prefixo TUTTI-: ' + (i.referencia || i.nome));\n  if (!i.moloni_product_id) return erro('Artigo sem moloni_product_id: ' + i.referencia);\n  if (!(Number(i.quantidade) > 0) || !(Number(i.preco_custo) > 0)) return erro('Quantidade ou custo inválido: ' + i.referencia);\n}\nreturn [{ json: { ok: true, pedido_id: p.pedido_id, nif: String(f.nif), nome: f.nome, email: f.email || '' } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000403",
+      "name": "Preparar Encomenda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000404",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000405",
+      "name": "Pedido valido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/suppliers/getByVat/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "vat",
+              "value": "={{ $json.nif }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000406",
+      "name": "Moloni - Procurar Fornecedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200
+    },
+    {
+      "parameters": {
+        "jsCode": "// O fornecedor é identificado pelo NIF. Só se cria se o Moloni confirmar que não existe.\nconst r = $input.first().json;\nif (r.statusCode !== 200 || !Array.isArray(r.body)) {\n  const motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\n  return [{ json: { acao: 'erro', message: 'O Moloni não deixou consultar os fornecedores: ' + motivo } }];\n}\nconst nif = $('Preparar Encomenda').first().json.nif;\nconst existente = r.body.find(s => String(s.vat) === nif);\nreturn [{ json: existente ? { acao: 'existe', supplier_id: existente.supplier_id } : { acao: 'criar' } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000407",
+      "name": "Avaliar Fornecedor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000408",
+              "leftValue": "={{ $json.acao === 'criar' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000409",
+      "name": "Criar fornecedor?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/suppliers/insert/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "vat",
+              "value": "={{ $('Preparar Encomenda').first().json.nif }}"
+            },
+            {
+              "name": "number",
+              "value": "={{ $('Preparar Encomenda').first().json.nif }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Preparar Encomenda').first().json.nome }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Preparar Encomenda').first().json.email }}"
+            },
+            {
+              "name": "address",
+              "value": "Morada por preencher"
+            },
+            {
+              "name": "city",
+              "value": "Por preencher"
+            },
+            {
+              "name": "country_id",
+              "value": "1"
+            },
+            {
+              "name": "language_id",
+              "value": "1"
+            },
+            {
+              "name": "maturity_date_id",
+              "value": "2655088"
+            },
+            {
+              "name": "payment_method_id",
+              "value": "3433403"
+            },
+            {
+              "name": "qty_copies_document",
+              "value": "1"
+            },
+            {
+              "name": "discount",
+              "value": "0"
+            },
+            {
+              "name": "credit_limit",
+              "value": "0"
+            },
+            {
+              "name": "delivery_method_id",
+              "value": "3183173"
+            },
+            {
+              "name": "field_notes",
+              "value": "Fornecedor sincronizado via TuttiPet"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000410",
+      "name": "Moloni - Criar Fornecedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// O Moloni responde 200 mesmo com erros de validação: só há fornecedor se vier supplier_id.\nconst r = $input.first().json;\nif (r.statusCode === 200 && r.body?.supplier_id) return [{ json: { ok: true, supplier_id: r.body.supplier_id } }];\nconst motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\nreturn [{ json: { ok: false, message: 'O Moloni recusou o fornecedor: ' + motivo } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000411",
+      "name": "Avaliar Criacao Fornecedor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000412",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000413",
+      "name": "Fornecedor criado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000414",
+              "leftValue": "={{ $json.acao === 'existe' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000415",
+      "name": "Fornecedor existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/supplierPurchaseOrder/getAll/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "402203"
+            },
+            {
+              "name": "your_reference",
+              "value": "={{ $('Preparar Encomenda').first().json.pedido_id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000416",
+      "name": "Moloni - Procurar Encomenda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200
+    },
+    {
+      "parameters": {
+        "jsCode": "// Se a encomenda já existir no Moloni (ex.: a resposta anterior perdeu-se), reutiliza-a.\nconst r = $input.first().json;\nif (r.statusCode !== 200 || !Array.isArray(r.body)) {\n  const motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\n  return [{ json: { acao: 'erro', message: 'O Moloni não deixou consultar as encomendas: ' + motivo } }];\n}\nconst id = $('Preparar Encomenda').first().json.pedido_id;\nconst existente = r.body.find(d => d.your_reference === id);\nreturn [{ json: existente ? { acao: 'existe', document_id: existente.document_id } : { acao: 'criar' } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000417",
+      "name": "Avaliar Procura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000418",
+              "leftValue": "={{ $json.acao === 'criar' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000419",
+      "name": "Criar encomenda?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nota de encomenda a fornecedor, sempre em rascunho. Não mexe no stock: esse só entra na receção.\nconst p = $('Webhook').first().json.body;\nconst f = $('Avaliar Fornecedor').first().json;\nconst supplier_id = f.supplier_id || $('Avaliar Criacao Fornecedor').first().json.supplier_id;\nconst dia = (mais) => new Date(Date.now() + mais * 86400000).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 10);\nconst campos = {\n  company_id: '402203',\n  date: dia(0),\n  expiration_date: dia(30),\n  document_set_id: p.document_set_id,\n  supplier_id,\n  your_reference: p.pedido_id, // serve para não criar a mesma encomenda duas vezes\n  notes: 'Pedido ' + p.pedido_id,\n  status: 0,\n};\np.itens.forEach((it, i) => {\n  campos[`products[${i}][product_id]`] = it.moloni_product_id;\n  campos[`products[${i}][name]`] = it.nome;\n  campos[`products[${i}][qty]`] = it.quantidade;\n  campos[`products[${i}][price]`] = Number(it.preco_custo).toFixed(2);\n  campos[`products[${i}][taxes][0][tax_id]`] = p.tax_id;\n  campos[`products[${i}][taxes][0][value]`] = p.tax_value;\n  campos[`products[${i}][taxes][0][order]`] = 1;\n  campos[`products[${i}][taxes][0][cumulative]`] = 0;\n});\nconst form = Object.entries(campos).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&');\nreturn [{ json: { form } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000420",
+      "name": "Montar Encomenda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/supplierPurchaseOrder/insert/?access_token={{ encodeURIComponent($('Obter Token Moloni').first().json.access_token) }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/x-www-form-urlencoded",
+        "body": "={{ $json.form }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000421",
+      "name": "Moloni - Criar Encomenda",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        -220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.statusCode === 200 && r.body?.document_id) return [{ json: { ok: true, document_id: r.body.document_id } }];\nconst motivo = r.body?.error_description || JSON.stringify(r.body ?? r.error?.message ?? r.error ?? 'sem resposta').slice(0, 300);\nreturn [{ json: { ok: false, message: 'O Moloni recusou a encomenda: ' + motivo } }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000422",
+      "name": "Avaliar Encomenda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000423",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000424",
+      "name": "Moloni aceitou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000425",
+              "leftValue": "={{ $json.acao === 'existe' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000426",
+      "name": "Encomenda existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lado = $('Avaliar Procura').first().json;\nconst document_id = lado.document_id || $('Avaliar Encomenda').first().json.document_id;\nreturn [{ json: {\n  status: 'sucesso',\n  pedido_id: $('Preparar Encomenda').first().json.pedido_id,\n  document_id,\n  numero_documento: 'Rascunho NEF ' + document_id,\n  ja_existia: lado.acao === 'existe',\n} }];"
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000427",
+      "name": "Preparar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000428",
+      "name": "Responder Sucesso",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3960,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'erro', message: $json.message } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "a1f0c004-0000-4000-8000-000000000429",
+      "name": "Responder Erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3740,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Obter Token Moloni",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obter Token Moloni": {
+      "main": [
+        [
+          {
+            "node": "Preparar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Encomenda": {
+      "main": [
+        [
+          {
+            "node": "Pedido valido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido valido?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Procurar Fornecedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Procurar Fornecedor": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Fornecedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Fornecedor": {
+      "main": [
+        [
+          {
+            "node": "Criar fornecedor?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar fornecedor?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Criar Fornecedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fornecedor existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Criar Fornecedor": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Criacao Fornecedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Criacao Fornecedor": {
+      "main": [
+        [
+          {
+            "node": "Fornecedor criado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fornecedor criado?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Procurar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fornecedor existe?": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Procurar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Procurar Encomenda": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Procura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Procura": {
+      "main": [
+        [
+          {
+            "node": "Criar encomenda?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar encomenda?": {
+      "main": [
+        [
+          {
+            "node": "Montar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Encomenda existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Encomenda": {
+      "main": [
+        [
+          {
+            "node": "Moloni - Criar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni - Criar Encomenda": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Encomenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Encomenda": {
+      "main": [
+        [
+          {
+            "node": "Moloni aceitou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moloni aceitou?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encomenda existe?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Resposta": {
+      "main": [
+        [
+          {
+            "node": "Responder Sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "pinData": {},
+  "active": false
+}

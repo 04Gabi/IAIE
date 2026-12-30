@@ -14,6 +14,13 @@ export const notFound = (msg = "Recurso não encontrado.") => new HttpError(404,
 export const conflict = (msg, details) => new HttpError(409, msg, details);
 export const badGateway = (msg, details) => new HttpError(502, msg, details);
 
+// Erro do Supabase Auth: sem resposta (sem status ou 0), 5xx e 429 são falhas passageiras
+// e dão 503. Com 401 o site terminaria a sessão do cliente sem razão.
+export function erroSessao(error, msg) {
+  const passageiro = !error.status || error.status >= 500 || error.status === 429;
+  return passageiro ? new HttpError(503, "Serviço de autenticação indisponível. Tenta novamente.") : unauthorized(msg);
+}
+
 // Lança HttpError 500 se uma chamada ao Supabase devolveu erro.
 export function check({ data, error }, context = "Supabase") {
   if (error) {

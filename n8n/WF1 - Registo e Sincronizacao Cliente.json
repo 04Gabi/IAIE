@@ -141,7 +141,8 @@
       "position": [
         96,
         144
-      ]
+      ],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -187,7 +188,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner",
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartnerCreate?BusinessPartner=''&BusinessPartnerCategory='1'&BusinessPartnerGrouping=''",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBasicAuth",
         "sendHeaders": true,
@@ -211,9 +212,6 @@
             }
           ]
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"BusinessPartnerCategory\": \"1\",\n  \"FirstName\": \"{{ $('Validar NIF').item.json.nome.split(' ')[0] }}\",\n  \"LastName\": \"{{ $('Validar NIF').item.json.nome.split(' ').slice(1).join(' ') || 'TuttiPet' }}\",\n  \"SearchTerm1\": \"PETSHOP\",\n  \"to_BusinessPartnerRole\": {\n    \"results\": [\n      {\n        \"BusinessPartnerRole\": \"FLCU01\"\n      }\n    ]\n  }\n}",
         "options": {}
       },
       "id": "d66baee2-12df-4b7e-b031-015976a4e7b1",
@@ -221,7 +219,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        528,
+        480,
         144
       ],
       "credentials": {
@@ -266,7 +264,15 @@
             },
             {
               "fieldId": "sap_bp_id",
-              "fieldValue": "={{ $('SAP - Criar Business Partner').item.json.d.BusinessPartner || $('SAP - Criar Business Partner').item.json.d.DraftUUID }}"
+              "fieldValue": "={{ $('SAP - Ativar Business Partner').item.json.d.BusinessPartner }}"
+            },
+            {
+              "fieldId": "codigo_postal",
+              "fieldValue": "={{ $('Validar NIF').item.json.codigo_postal || null }}"
+            },
+            {
+              "fieldId": "cidade",
+              "fieldValue": "={{ $('Validar NIF').item.json.cidade || null }}"
             }
           ]
         }
@@ -276,7 +282,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        752,
+        1536,
         144
       ],
       "credentials": {
@@ -289,7 +295,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={\n  \"status\": \"sucesso\",\n  \"mensagem\": \"Cliente registado e sincronizado no Moloni, SAP S/4HANA e Supabase.\",\n  \"moloni_customer_id\": \"{{ $('Criar Cliente Moloni').item.json.customer_id }}\",\n  \"sap_bp_id\": \"{{ $('SAP - Criar Business Partner').item.json.d.BusinessPartner || $('SAP - Criar Business Partner').item.json.d.DraftUUID }}\"\n}",
+        "responseBody": "={{ JSON.stringify({\n  status: 'sucesso',\n  mensagem: $('Criar Cliente Moloni').item.json.customer_id ? 'Cliente registado e sincronizado no Moloni, SAP S/4HANA e Supabase.' : 'Cliente registado no SAP S/4HANA e Supabase. A sincronização com o Moloni falhou.',\n  moloni_customer_id: $('Criar Cliente Moloni').item.json.customer_id || null,\n  sap_bp_id: $('SAP - Ativar Business Partner').item.json.d.BusinessPartner || null\n}) }}",
         "options": {}
       },
       "id": "3a9a726c-1e0a-4a3d-ae9c-f1eb943bab74",
@@ -297,7 +303,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        976,
+        1712,
         144
       ]
     },
@@ -317,6 +323,231 @@
         144
       ],
       "webhookId": "39708399-64c3-4379-94c2-8e1fda0ccbfc"
+    },
+    {
+      "id": "2893644d-3898-45e4-8991-b02ff94bd7ea",
+      "name": "SAP - Preencher Papel Cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        144
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('SAP - Ler Rascunho').item.json.d.to_BusinessPartnerRole.results[0].__metadata.uri.replace('http://', 'https://') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"BusinessPartnerRoleForEdit\": \"FLCU01\"}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "id": "83a87a2c-ae75-4954-8760-938aad1cf145",
+      "name": "SAP - Preencher Morada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        144
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('SAP - Ler Rascunho').item.json.d.to_BusinessPartnerAddrFilter.__metadata.uri.replace('http://', 'https://') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  Country: 'PT',\n  CityName: ($('Validar NIF').item.json.cidade || 'Braga').slice(0, 40),\n  CustomerSupplierCityName: ($('Validar NIF').item.json.cidade || 'Braga').slice(0, 40),\n  PostalCode: $('Validar NIF').item.json.codigo_postal || '4700-000',\n  StreetName: ($('Validar NIF').item.json.morada || 'Sem morada').slice(0, 60),\n  CustomerSupplierStreetName: ($('Validar NIF').item.json.morada || 'Sem morada').slice(0, 60),\n  CorrespondenceLanguage: 'PT'\n}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "id": "6969bb01-1a66-4691-8d0d-ade07865e783",
+      "name": "SAP - Ativar Business Partner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        144
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartnerActivation?BusinessPartner=''&DraftUUID=guid'{{ $('SAP - Criar Business Partner').item.json.d.DraftUUID }}'&IsActiveEntity=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "id": "4cdd946e-aea7-4459-80e7-68b1911c046e",
+      "name": "SAP - Ler Rascunho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        144
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner(BusinessPartner='',DraftUUID=guid'{{ $('SAP - Criar Business Partner').item.json.d.DraftUUID }}',IsActiveEntity=false)?$expand=to_BusinessPartnerAddrFilter,to_BusinessPartnerRole&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
+    },
+    {
+      "id": "ffba71ac-f684-45c8-8ccb-80da3e755b26",
+      "name": "SAP - Preencher Nome",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        832,
+        144
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('SAP - Ler Rascunho').item.json.d.__metadata.uri.replace('http://', 'https://') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['x-csrf-token'] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Obter CSRF Token').item.json.headers['set-cookie'].join('; ') }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  FirstName: $('Validar NIF').item.json.nome.trim().split(' ')[0].slice(0, 40),\n  LastName: ($('Validar NIF').item.json.nome.trim().split(' ').slice(1).join(' ') || 'TuttiPet').slice(0, 40),\n  SearchTerm1: 'PETSHOP'\n}) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      }
     }
   ],
   "connections": {
@@ -364,17 +595,6 @@
         ]
       ]
     },
-    "SAP - Criar Business Partner": {
-      "main": [
-        [
-          {
-            "node": "Gravar Cliente Supabase",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Gravar Cliente Supabase": {
       "main": [
         [
@@ -396,22 +616,91 @@
           }
         ]
       ]
+    },
+    "SAP - Ativar Business Partner": {
+      "main": [
+        [
+          {
+            "node": "Gravar Cliente Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Preencher Papel Cliente": {
+      "main": [
+        [
+          {
+            "node": "SAP - Preencher Morada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Preencher Morada": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ativar Business Partner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Criar Business Partner": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ler Rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Ler Rascunho": {
+      "main": [
+        [
+          {
+            "node": "SAP - Preencher Nome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Preencher Nome": {
+      "main": [
+        [
+          {
+            "node": "SAP - Preencher Papel Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": true
   },
   "meta": {
-    "templateCredsSetupCompleted": true
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
   },
   "nodeGroups": [],
-  "activeVersionId": "0dd28e37-d692-413f-919d-29742e717acb",
-  "versionCounter": 16,
+  "activeVersionId": "eb98574e-ada3-4d45-8894-4267510a2518",
+  "versionCounter": 80,
   "sourceWorkflowId": null,
   "tags": [],
   "versionMetadata": {
-    "name": "Version 0dd28e37",
+    "name": "Gravar código postal e cidade no Supabase",
     "description": ""
   },
   "pinData": {}

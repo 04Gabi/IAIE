@@ -9,6 +9,19 @@ cada workflow só guarda a referência; no n8n de quem importa é preciso escolh
 | WF1 - Registo e Sincronizacao Cliente | `POST registar-cliente` | NIF → Moloni → SAP BP → `Cliente` | nenhuma |
 | WF2 - Sincronizacao Catalogo Produtos | `GET sincronizar-catalogo` + a cada 30 min | SAP → Moloni → `Produto` | grava `moloni_product_id` no Supabase (necessário para faturar); ver "Pendentes" |
 | WF3 - Emitir Fatura-Recibo Moloni (API) | `POST emitir-fatura` | Fatura-Recibo no Moloni para uma `Fatura` já paga | **novo**; substitui o antigo "WF3 - Orquestracao Checkout e Faturacao" |
+| WF4 - Encomenda a Fornecedor | `POST encomendar-fornecedor` | cria o fornecedor (se faltar) e a nota de encomenda no Moloni, em rascunho | **novo**; ver "WF4" |
+
+### WF4 - Encomenda a Fornecedor
+
+O gestor cria a compra no painel (`POST /api/manager/purchases`) e a API envia-a ao WF4, se
+`N8N_COMPRAS_ATIVAS=true` no `.env` do backend. Ligar só depois de o WF4 estar publicado.
+
+- O fornecedor é procurado no Moloni pelo NIF e só é criado se não existir.
+- O `pedido_id` vai em `your_reference`: repetir o pedido devolve a mesma encomenda.
+- A encomenda não mexe no stock. Na receção, a API dá entrada no Supabase e o WF2 acerta o Moloni.
+- O preço de compra é fictício: metade do preço de venda sem IVA.
+- **Falta a parte do SAP** (ordem de compra e entrada de mercadoria): entra depois de "Moloni aceitou?",
+  antes de "Preparar Resposta".
 
 Porque um WF3 novo: no antigo (1) o nó do Moloni só enviava o **primeiro** campo do formulário
 (`Object.keys(...)[0]`), (2) o pagamento ia sem IVA, (3) três nós Supabase não tinham credencial e
