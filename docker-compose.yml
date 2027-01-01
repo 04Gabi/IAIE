@@ -1,0 +1,65 @@
+# Tutti Pet em localhost: site, API e n8n. A base de dados continua no Supabase (cloud).
+#
+#   docker compose up --build     arranca tudo (Ctrl+C para parar)
+#
+# As chaves vêm de backend/.env e tuttipet-frontend/.env, que não vão para o Git.
+# Instruções completas no README.md.
+
+name: tuttipet
+
+services:
+  frontend:
+    build: ./tuttipet-frontend
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    init: true
+    env_file: ./backend/.env
+    environment:
+      # Dentro do Docker, "localhost" é o próprio contentor: o n8n chama-se "n8n".
+      PORT: "4000"
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook
+      TZ: Europe/Lisbon
+    ports:
+      - "127.0.0.1:4000:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # Corre uma vez e termina: importa os workflows (desativados) e cria as credenciais no n8n.
+  n8n-preparar:
+    image: &n8n-imagem n8nio/n8n:2.49.9
+    env_file: ./backend/.env
+    environment: &n8n-ambiente
+      N8N_PORT: "5678"
+      # IPv4: sem isto o n8n não arranca em computadores com o IPv6 desligado.
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      GENERIC_TIMEZONE: Europe/Lisbon
+      TZ: Europe/Lisbon
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    entrypoint: ["node", "/tuttipet/n8n-preparar.mjs"]
+    volumes:
+      - n8n-dados:/home/node/.n8n
+      - ./n8n:/tuttipet/workflows:ro
+      - ./docker/n8n-preparar.mjs:/tuttipet/n8n-preparar.mjs:ro
+
+  n8n:
+    image: *n8n-imagem
+    environment: *n8n-ambiente
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n-dados:/home/node/.n8n
+    depends_on:
+      n8n-preparar:
+        condition: service_completed_successfully
+
+volumes:
+  n8n-dados:
