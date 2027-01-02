@@ -24,12 +24,52 @@ export const nomeItem = (i) =>
   i.Produto?.nome ??
   `${i.Marcacao?.Servico?.descricao ?? "Serviço"} ${Number(i.Marcacao?.duracao_horas ?? 1)}h (${new Date(i.Marcacao?.data_hora).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })})`;
 
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const aDecorrer = new Map(); // emissões deste processo, por fatura_id
+
 /**
  * Pede ao WF3 (webhook "emitir-fatura") o documento Moloni de uma Fatura já paga
  * (Documento Interno ou Fatura-Recibo, conforme MOLONI_DOCUMENT_TYPE)
- * e guarda o número/ID do Moloni. Idempotente: não emite duas vezes.
+ * e guarda o número/ID do Moloni. Idempotente: dois pedidos ao mesmo tempo
+ * (ex.: /confirm e o webhook da Stripe) dão um só documento e uma só saída de stock.
+ * retomar: usado pelo admin; volta a pedir uma emissão que ficou interrompida a meio.
  */
-export async function emitirFaturaMoloni(faturaId) {
+export function emitirFaturaMoloni(faturaId, { retomar = false } = {}) {
+  let emissao = aDecorrer.get(faturaId);
+  if (!emissao) {
+    emissao = emitir(faturaId, retomar).finally(() => aDecorrer.delete(faturaId));
+    aDecorrer.set(faturaId, emissao);
+  }
+  return emissao;
+}
+
+// Só um pedido passa a fatura a "em_emissao", mesmo com vários backends ligados à mesma BD.
+async function reservar(faturaId, estados) {
+  const ganhou = check(
+    await db
+      .from("Fatura")
+      .update({ estado_faturacao: "em_emissao" })
+      .eq("fatura_id", faturaId)
+      .in("estado_faturacao", estados)
+      .select("fatura_id"),
+    "Fatura"
+  );
+  return ganhou.length > 0;
+}
+
+// Outro pedido está a emitir: espera pelo resultado. Devolve null se não terminar a tempo.
+async function esperarEmissao(faturaId) {
+  const limite = Date.now() + config.n8n.timeoutMs * 1.2; // o outro desiste ao fim de timeoutMs
+  for (;;) {
+    const f = check(await db.from("Fatura").select("*").eq("fatura_id", faturaId).single(), "Fatura");
+    if (f.estado_faturacao === "emitida") return f;
+    if (f.estado_faturacao !== "em_emissao") throw new Error("A emissão da fatura falhou noutro pedido.");
+    if (Date.now() >= limite) return null;
+    await esperar(500);
+  }
+}
+
+async function emitir(faturaId, retomar) {
   const f = check(
     await db
       .from("Fatura")
@@ -67,6 +107,13 @@ export async function emitirFaturaMoloni(faturaId) {
     })),
   };
 
+  if (!(await reservar(faturaId, ["pendente", "erro"]))) {
+    const feita = await esperarEmissao(faturaId);
+    if (feita) return feita;
+    // Interrompida a meio. O WF3 procura primeiro no Moloni, por isso não cria outro documento.
+    if (!retomar || !(await reservar(faturaId, ["em_emissao"]))) throw new Error("A fatura ainda está a ser emitida.");
+  }
+
   try {
     const r = await chamarWebhook("emitir-fatura", payload);
     return check(
@@ -83,7 +130,7 @@ export async function emitirFaturaMoloni(faturaId) {
       "Fatura"
     );
   } catch (e) {
-    await db.from("Fatura").update({ estado_faturacao: "erro" }).eq("fatura_id", faturaId);
+    await db.from("Fatura").update({ estado_faturacao: "erro" }).eq("fatura_id", faturaId).eq("estado_faturacao", "em_emissao");
     throw e;
   }
 }

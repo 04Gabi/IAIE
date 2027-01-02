@@ -129,7 +129,7 @@ router.post("/retry/:log_id", async (req, res) => {
 
   let resultado;
   if (log.operacao === "emitir-fatura") {
-    resultado = await emitirFaturaMoloni(log.payload.fatura_id);
+    resultado = await emitirFaturaMoloni(log.payload.fatura_id, { retomar: true });
   } else if (log.sistema === "n8n") {
     resultado = await chamarWebhook(log.operacao, log.payload);
   } else {
@@ -152,7 +152,7 @@ router.get("/faturas-pendentes", async (_req, res) => {
 
 /** POST /api/admin/faturas/:id/emitir -> volta a pedir a Fatura-Recibo ao Moloni */
 router.post("/faturas/:id/emitir", async (req, res) => {
-  res.json(await emitirFaturaMoloni(req.params.id));
+  res.json(await emitirFaturaMoloni(req.params.id, { retomar: true }));
 });
 
 export default router;

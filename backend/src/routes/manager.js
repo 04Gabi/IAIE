@@ -211,7 +211,7 @@ router.get("/dashboard", async (req, res) => {
     },
     faturas_por_estado: {
       emitidas: pagas.filter((f) => f.estado_faturacao === "emitida").length,
-      por_emitir: pagas.filter((f) => f.estado_faturacao === "pendente").length,
+      por_emitir: pagas.filter((f) => ["pendente", "em_emissao"].includes(f.estado_faturacao)).length,
       com_erro: pagas.filter((f) => f.estado_faturacao === "erro").length,
     },
     servicos_mais_requisitados: contar(marc, (m) => m.Servico?.descricao ?? "?"),

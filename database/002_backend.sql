@@ -53,7 +53,7 @@ ALTER TABLE public."Marcacao" ADD COLUMN IF NOT EXISTS expira_em TIMESTAMPTZ;
 ALTER TABLE public."Marcacao" ALTER COLUMN estado SET DEFAULT 'pendente_pagamento';
 
 -- estado_pagamento: pendente, pago, falhado
--- estado_faturacao: pendente, emitida, erro (Moloni)
+-- estado_faturacao: pendente, em_emissao, emitida, erro (Moloni)
 ALTER TABLE public."Fatura" ADD COLUMN IF NOT EXISTS stripe_payment_id VARCHAR(100) UNIQUE;
 ALTER TABLE public."Fatura" ADD COLUMN IF NOT EXISTS estado_faturacao VARCHAR(20) NOT NULL DEFAULT 'pendente';
 ALTER TABLE public."Fatura" ADD COLUMN IF NOT EXISTS criado_em TIMESTAMPTZ DEFAULT now();
