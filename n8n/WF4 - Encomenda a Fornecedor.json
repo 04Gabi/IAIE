@@ -573,14 +573,14 @@
     },
     {
       "parameters": {
-        "jsCode": "const lado = $('Avaliar Procura').first().json;\nconst document_id = lado.document_id || $('Avaliar Encomenda').first().json.document_id;\nreturn [{ json: {\n  status: 'sucesso',\n  pedido_id: $('Preparar Encomenda').first().json.pedido_id,\n  document_id,\n  numero_documento: 'Rascunho NEF ' + document_id,\n  ja_existia: lado.acao === 'existe',\n} }];"
+        "jsCode": "const lado = $('Avaliar Procura').first().json;\nconst document_id = lado.document_id || $('Avaliar Encomenda').first().json.document_id;\nreturn [{ json: {\n  status: 'sucesso',\n  pedido_id: $('Preparar Encomenda').first().json.pedido_id,\n  document_id,\n  numero_documento: 'Rascunho NEF ' + document_id,\n  ja_existia: lado.acao === 'existe',\n  sap_purchase_order: $input.first().json.sap_purchase_order,\n  sap_ja_existia: $('SAP - Avaliar Procura').first().json.existe,\n} }];"
       },
       "id": "a1f0c004-0000-4000-8000-000000000427",
       "name": "Preparar Resposta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3740,
+        6600,
         -100
       ]
     },
@@ -595,7 +595,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3960,
+        6820,
         -100
       ]
     },
@@ -612,9 +612,644 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        3740,
+        5720,
         200
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Uma Ordem de Compra por pedido. A encomenda ja existe no Moloni quando se chega aqui.\nconst p = $('Webhook').first().json.body;\nconst fornecedor = String(p.fornecedor?.sap_supplier_id || '').trim();\nif (!/^\\d{1,10}$/.test(fornecedor)) throw new Error('Fornecedor sem sap_supplier_id válido no Supabase');\nif (p.itens.length !== 1) throw new Error('A parte do SAP só aceita um artigo por pedido');\nconst i = p.itens[0];\nreturn [{ json: {\n  // O SAP só guarda 12 caracteres: usa-se o fim do pedido_id para não criar a mesma ordem duas vezes.\n  referencia: String(p.pedido_id).replace(/-/g, '').slice(-12).toUpperCase(),\n  fornecedor,\n  artigo: i.referencia,\n  quantidade: String(Number(i.quantidade)),\n  preco: Number(i.preco_custo).toFixed(2),\n  // Dados do S20 (Global Bike). Sem categoria de imputação: com K (centro de custo)\n  // a mercadoria ia para consumo e não entrava em stock.\n  empresa: 'DE00', organizacao: 'DE00', compradores: 'E00',\n  centro: 'HD00', deposito: 'TG00', grupo: 'UTIL',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000430",
+      "name": "SAP - Preparar",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTP?$filter=CorrespncExternalReference%20eq%20'{{ $json.referencia }}'%20and%20IsActiveEntity%20eq%20true&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "Fetch"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3960,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000431",
+      "name": "SAP - Token e Procura",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Um só pedido traz o token e diz se a ordem já foi criada numa tentativa anterior.\nconst r = $input.first().json;\nconst h = r.headers || {};\nconst ordens = r.body?.d?.results;\nif (!Array.isArray(ordens)) throw new Error('Resposta inesperada do SAP ao procurar a ordem');\nconst ref = $('SAP - Preparar').first().json.referencia;\nconst existente = ordens.find(o => o.PurchaseOrder && o.IsActiveEntity === true && String(o.CorrespncExternalReference).toUpperCase() === ref);\nconst token = h['x-csrf-token'];\nconst cookie = [].concat(h['set-cookie'] || []).map(c => c.split(';')[0]).filter(c => !c.startsWith('sap-contextid')).join('; ');\nif (!existente && (!token || !cookie)) throw new Error('O SAP não devolveu o token CSRF ou os cookies');\nreturn [{ json: { existe: !!existente, sap_purchase_order: existente?.PurchaseOrder || '', token, cookie } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000432",
+      "name": "SAP - Avaliar Procura",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000433",
+              "leftValue": "={{ $json.existe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000434",
+      "name": "SAP - Ordem existe?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTP",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  PurchaseOrderType: 'NB',\n  CompanyCode: $('SAP - Preparar').first(0).json.empresa,\n  PurchasingOrganization: $('SAP - Preparar').first(0).json.organizacao,\n  PurchasingGroup: $('SAP - Preparar').first(0).json.compradores,\n  Supplier: $('SAP - Preparar').first(0).json.fornecedor,\n  DocumentCurrency: 'EUR',\n  CorrespncExternalReference: $('SAP - Preparar').first(0).json.referencia\n}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4620,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000435",
+      "name": "SAP - Criar Rascunho",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTP(PurchaseOrder='',DraftUUID=guid'{{ $('SAP - Criar Rascunho').first(0).json.d.DraftUUID }}',IsActiveEntity=false)/to_PurchaseOrderItemTP",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  PurchaseOrderItemCategory: '0',\n  ProductType: '1',\n  Material: $('SAP - Preparar').first(0).json.artigo,\n  MaterialGroup: $('SAP - Preparar').first(0).json.grupo,\n  Plant: $('SAP - Preparar').first(0).json.centro,\n  StorageLocation: $('SAP - Preparar').first(0).json.deposito,\n  OrderQuantity: $('SAP - Preparar').first(0).json.quantidade,\n  PurchaseOrderQuantityUnit: 'EA',\n  NetPriceAmount: $('SAP - Preparar').first(0).json.preco,\n  NetPriceQuantity: '1',\n  OrderPriceUnit: 'EA'\n}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4840,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000436",
+      "name": "SAP - Criar Linha",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderItemTP(PurchaseOrder='',PurchaseOrderItem='{{ $('SAP - Criar Linha').first(0).json.d.PurchaseOrderItem }}',DraftUUID=guid'{{ $('SAP - Criar Linha').first(0).json.d.DraftUUID }}',IsActiveEntity=false)",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.token }}"
+            },
+            {
+              "name": "If-Match",
+              "value": "*"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ InfoRecordIsToBeUpdated: false }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5060,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000439",
+      "name": "SAP - Desligar Info Record",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderItemTP(PurchaseOrder='',PurchaseOrderItem='{{ $('SAP - Criar Linha').first(0).json.d.PurchaseOrderItem }}',DraftUUID=guid'{{ $('SAP - Criar Linha').first(0).json.d.DraftUUID }}',IsActiveEntity=false)?$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000440",
+      "name": "SAP - Reler Linha",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderItemTPValidation?PurchaseOrder=''&PurchaseOrderItem='{{ $('SAP - Criar Linha').first(0).json.d.PurchaseOrderItem }}'&DraftUUID=guid'{{ $('SAP - Criar Linha').first(0).json.d.DraftUUID }}'&IsActiveEntity=false&SideEffectsQualifier=''&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5500,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000441",
+      "name": "SAP - Validar Linha",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTPValidation?PurchaseOrder=''&DraftUUID=guid'{{ $('SAP - Criar Rascunho').first(0).json.d.DraftUUID }}'&IsActiveEntity=false&SideEffectsQualifier=''&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5720,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000442",
+      "name": "SAP - Validar Ordem",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// IsValid pode vir true com erros: os erros a sério vêm no cabeçalho sap-message.\nconst p = $('SAP - Preparar').first().json;\nconst respostas = ['SAP - Reler Linha', 'SAP - Validar Linha', 'SAP - Validar Ordem'].map(n => $(n).first().json);\nconst erros = new Set();\nconst ver = m => { if (!['warning', 'info', 'success'].includes(m.severity)) erros.add(m.code + ' ' + m.message); (m.details || []).forEach(ver); };\nfor (const r of respostas) {\n  const h = r.headers?.['sap-message'];\n  if (!h) continue;\n  try { ver(JSON.parse(h)); } catch { erros.add(String(h).slice(0, 300)); }\n}\nconst valido = (r, f) => (r.body?.d?.[f] || r.body?.d || {}).IsValid === true;\nif (!valido(respostas[1], 'C_PurchaseOrderItemTPValidation')) erros.add('linha inválida');\nif (!valido(respostas[2], 'C_PurchaseOrderTPValidation')) erros.add('ordem inválida');\n\nconst l = respostas[0].body.d;\nif (l.AccountAssignmentCategory || l.StorageLocation !== p.deposito) erros.add('a mercadoria não iria para o stock do depósito ' + p.deposito);\nif (l.InfoRecordIsToBeUpdated !== false) erros.add('o info record continua ligado');\nif (Number(l.OrderQuantity) !== Number(p.quantidade) || Number(l.NetPriceAmount) !== Number(p.preco)) erros.add('quantidade ou preço diferente do pedido');\n// Sem a referência gravada não se conseguia evitar uma ordem repetida.\nif (String($('SAP - Criar Rascunho').first().json.d.CorrespncExternalReference || '').toUpperCase() !== p.referencia) erros.add('o SAP não guardou a referência do pedido');\nif (erros.size) throw new Error([...erros].join(' | '));\nreturn [{ json: { ok: true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5940,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000443",
+      "name": "SAP - Avaliar Validacao",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTPActivation?PurchaseOrder=''&DraftUUID=guid'{{ $('SAP - Criar Rascunho').first(0).json.d.DraftUUID }}'&IsActiveEntity=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6160,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000444",
+      "name": "SAP - Ativar Ordem",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.d || {};\nconst numero = d.PurchaseOrder || d.C_PurchaseOrderTPActivation?.PurchaseOrder;\nif (!numero) throw new Error('O SAP não devolveu o número da ordem');\nreturn [{ json: { sap_purchase_order: numero } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6380,
+        -460
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000445",
+      "name": "SAP - Numero da Ordem",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// A encomenda do Moloni mantém-se. O erro volta à API e fica em Log_Integracao;\n// ao reprocessar, o Moloni reutiliza a encomenda e o SAP procura primeiro pela referência.\nconst passos = ['SAP - Preparar', 'SAP - Token e Procura', 'SAP - Avaliar Procura', 'SAP - Criar Rascunho', 'SAP - Criar Linha',\n  'SAP - Desligar Info Record', 'SAP - Reler Linha', 'SAP - Validar Linha', 'SAP - Validar Ordem',\n  'SAP - Avaliar Validacao', 'SAP - Ativar Ordem', 'SAP - Numero da Ordem'];\nconst correu = n => { try { return $(n).isExecuted; } catch { return false; } };\nconst passo = passos.filter(correu).pop() || 'SAP - Preparar';\nconst e = $input.first().json.error;\nconst txt = typeof e === 'string' ? e : e?.message || JSON.stringify(e ?? 'sem resposta');\n// Tira só o texto do SAP de dentro da resposta\nlet motivo = txt.replace(/ \\[line \\d+\\]$/, '');\ntry {\n  let r = JSON.parse(txt.replace(/^\\s*\\d{3} - /, ''));\n  if (typeof r === 'string') r = JSON.parse(r);\n  motivo = [...new Set([r.error.message.value, ...(r.error.innererror?.errordetails || []).map(d => d.message)])].join(' | ');\n} catch {}\nmotivo = motivo.slice(0, 400);\n\nconst lado = $('Avaliar Procura').first().json;\nconst document_id = lado.document_id || $('Avaliar Encomenda').first().json.document_id;\nlet rascunho = '';\ntry { rascunho = $('SAP - Criar Rascunho').first(0).json.d.DraftUUID || ''; } catch {}\n// Se a ativação ficou sem resposta, a ordem pode ter sido criada: não se apaga nada.\nconst recusada = /^\\s*[45]\\d\\d\\b/.test(txt);\nconst duvida = passo === 'SAP - Numero da Ordem' || (passo === 'SAP - Ativar Ordem' && !recusada);\nreturn [{ json: {\n  apagar: !!rascunho && !duvida,\n  rascunho,\n  message: 'Encomenda criada no Moloni (rascunho ' + document_id + '), mas falhou no passo \"' + passo + '\": ' + motivo\n    + (duvida ? '. A ordem pode ter sido criada no SAP: reprocessar é seguro, porque procura primeiro.' : ''),\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        -60
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000446",
+      "name": "SAP - Falhou"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c004-0000-4000-8000-000000000447",
+              "leftValue": "={{ $json.apagar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5060,
+        -60
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000448",
+      "name": "SAP - Apagar rascunho?"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTP(PurchaseOrder='',DraftUUID=guid'{{ $json.rascunho }}',IsActiveEntity=false)",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $('SAP - Avaliar Procura').first(0).json.token }}"
+            },
+            {
+              "name": "If-Match",
+              "value": "*"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        -160
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000449",
+      "name": "SAP - Apagar Rascunho",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { message: $('SAP - Falhou').first().json.message } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5500,
+        -60
+      ],
+      "id": "a1f0c004-0000-4000-8000-000000000450",
+      "name": "SAP - Mensagem de Erro"
     }
   ],
   "connections": {
@@ -844,7 +1479,7 @@
       "main": [
         [
           {
-            "node": "Preparar Resposta",
+            "node": "SAP - Preparar",
             "type": "main",
             "index": 0
           }
@@ -862,7 +1497,7 @@
       "main": [
         [
           {
-            "node": "Preparar Resposta",
+            "node": "SAP - Preparar",
             "type": "main",
             "index": 0
           }
@@ -881,6 +1516,291 @@
         [
           {
             "node": "Responder Sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Preparar": {
+      "main": [
+        [
+          {
+            "node": "SAP - Token e Procura",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Token e Procura": {
+      "main": [
+        [
+          {
+            "node": "SAP - Avaliar Procura",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Avaliar Procura": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ordem existe?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Ordem existe?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Criar Rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Criar Rascunho": {
+      "main": [
+        [
+          {
+            "node": "SAP - Criar Linha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Criar Linha": {
+      "main": [
+        [
+          {
+            "node": "SAP - Desligar Info Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Desligar Info Record": {
+      "main": [
+        [
+          {
+            "node": "SAP - Reler Linha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Reler Linha": {
+      "main": [
+        [
+          {
+            "node": "SAP - Validar Linha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Validar Linha": {
+      "main": [
+        [
+          {
+            "node": "SAP - Validar Ordem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Validar Ordem": {
+      "main": [
+        [
+          {
+            "node": "SAP - Avaliar Validacao",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Avaliar Validacao": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ativar Ordem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Ativar Ordem": {
+      "main": [
+        [
+          {
+            "node": "SAP - Numero da Ordem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Numero da Ordem": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Falhou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Falhou": {
+      "main": [
+        [
+          {
+            "node": "SAP - Apagar rascunho?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Apagar rascunho?": {
+      "main": [
+        [
+          {
+            "node": "SAP - Apagar Rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SAP - Mensagem de Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Apagar Rascunho": {
+      "main": [
+        [
+          {
+            "node": "SAP - Mensagem de Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Mensagem de Erro": {
+      "main": [
+        [
+          {
+            "node": "Responder Erro",
             "type": "main",
             "index": 0
           }

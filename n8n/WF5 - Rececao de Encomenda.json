@@ -1,0 +1,646 @@
+{
+  "id": "WF5rececaoEncom1",
+  "name": "WF5 - Rececao de Encomenda",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "receber-encomenda",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000501",
+      "name": "Webhook",
+      "webhookId": "a1f0c005-0000-4000-8000-00000000ff05"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Payload enviado pela API (backend/src/lib/compras.js)\nconst p = $('Webhook').first().json.body || {};\nconst qtd = Number(p.quantidade);\nif (!/^[0-9a-f-]{36}$/i.test(p.pedido_id || '')) throw new Error('Falta o pedido_id');\nif (!String(p.referencia || '').startsWith('TUTTI-')) throw new Error('Artigo sem o prefixo TUTTI-: ' + p.referencia);\nif (!Number.isInteger(qtd) || qtd < 1) throw new Error('Quantidade inválida');\nreturn [{ json: {\n  pedido_id: p.pedido_id,\n  artigo: p.referencia,\n  quantidade: qtd,\n  // A mesma referência que o WF4 grava na ordem de compra\n  referencia: p.pedido_id.replace(/-/g, '').slice(-12).toUpperCase(),\n  centro: 'HD00', deposito: 'TG00',\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000502",
+      "name": "Preparar Rececao",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MM_PUR_PO_MAINT_V2_SRV/C_PurchaseOrderTP?$filter=CorrespncExternalReference%20eq%20'{{ $json.referencia }}'%20and%20IsActiveEntity%20eq%20true&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000503",
+      "name": "SAP - Procurar Ordem",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ordens = $input.first().json.body?.d?.results;\nif (!Array.isArray(ordens)) throw new Error('Resposta inesperada do SAP ao procurar a ordem');\nconst ref = $('Preparar Rececao').first().json.referencia;\nconst minhas = ordens.filter(o => o.PurchaseOrder && o.IsActiveEntity === true && String(o.CorrespncExternalReference).toUpperCase() === ref);\nif (!minhas.length) throw new Error('Esta encomenda ainda não tem ordem de compra no SAP');\nif (minhas.length > 1) throw new Error('Há mais do que uma ordem no SAP para esta encomenda: ' + minhas.map(o => o.PurchaseOrder).join(', '));\nreturn [{ json: { ordem: minhas[0].PurchaseOrder } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000504",
+      "name": "Avaliar Ordem",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_GR4PO_DL_SRV/GR4PO_DL_Headers?$filter=InboundDelivery%20eq%20'{{ $('Avaliar Ordem').first(0).json.ordem }}'%20and%20SourceOfGR%20eq%20'PURORD'&$expand=Header2Items,Header2Items/Item2StockTypes&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "Fetch"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000505",
+      "name": "SAP - Ler Em Aberto",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_MATDOC_OV_SRV/F_Mmim_Findmatdoc?$filter=PurchaseOrder%20eq%20'{{ $('Avaliar Ordem').first(0).json.ordem }}'&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000506",
+      "name": "SAP - Ler Rececoes",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Entrada de mercadoria (movimento 101) que não tenha sido anulada\nconst entrada = (docs) => docs.find(d => d.GoodsMovementType === '101' && !d.IsCancelled);\nconst p = $('Preparar Rececao').first().json;\nconst ordem = $('Avaliar Ordem').first().json.ordem;\nconst aberto = $('SAP - Ler Em Aberto').first().json;\nconst cabecalhos = aberto.body?.d?.results;\nconst docs = $('SAP - Ler Rececoes').first().json.body?.d?.results;\nif (!Array.isArray(cabecalhos) || !Array.isArray(docs)) throw new Error('Resposta inesperada do SAP ao ler a receção');\n// O SAP só devolve as linhas se também se pedir Item2StockTypes; sem cabeçalho, a leitura não é de fiar.\nif (!cabecalhos.length) throw new Error('O SAP não devolveu a ordem ' + ordem + ' para receção');\nconst linhas = cabecalhos.flatMap(c => c.Header2Items?.results || []).filter(l => Number(l.OpenQuantity) > 0);\n\n// Uma ordem toda recebida deixa de ter linhas em aberto: não se regista outra vez.\nif (!linhas.length) {\n  const feita = entrada(docs);\n  let aviso = ''; try { aviso = ': ' + JSON.parse(aberto.headers['sap-message']).message; } catch {}\n  if (!feita) throw new Error('A ordem ' + ordem + ' não tem nada por receber (linha apagada no SAP?)' + aviso);\n  return [{ json: { registar: false, ordem, documento: feita.MaterialDocument, ano: feita.MaterialDocumentYear } }];\n}\nif (linhas.length > 1) throw new Error('A ordem ' + ordem + ' tem mais do que uma linha em aberto');\nconst l = linhas[0];\nif (l.Material !== p.artigo) throw new Error('A ordem ' + ordem + ' é do artigo ' + l.Material);\nif (Number(l.OpenQuantity) !== p.quantidade) throw new Error('A ordem ' + ordem + ' tem ' + Number(l.OpenQuantity) + ' por receber e a encomenda é de ' + p.quantidade);\nif (l.IsConsumptionMovement || l.AcctAssignmentCategory) throw new Error('A ordem ' + ordem + ' vai para consumo (imputação ' + (l.AcctAssignmentCategory || '?') + '): não entraria em stock');\nif (l.Plant !== p.centro || l.StorageLocation !== p.deposito) throw new Error('A ordem ' + ordem + ' não é para o depósito ' + p.deposito);\n\nconst h = aberto.headers || {};\nconst token = h['x-csrf-token'];\nconst cookie = [].concat(h['set-cookie'] || []).map(c => c.split(';')[0]).filter(c => !c.startsWith('sap-contextid')).join('; ');\nif (!token || !cookie) throw new Error('O SAP não devolveu o token CSRF ou os cookies');\nconst hoje = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }).slice(0, 10) + 'T00:00:00';\nreturn [{ json: { registar: true, ordem, token, cookie, corpo: {\n  InboundDelivery: ordem,\n  SourceOfGR: 'PURORD',\n  DocumentDate: hoje,\n  PostingDate: hoje,\n  DeliveryDocumentByVendor: '',\n  MaterialDocumentHeaderText: 'Rececao ' + p.pedido_id.slice(0, 8), // no máximo 25 caracteres\n  BillOfLading: '',\n  VersionForPrintingSlip: '0',\n  Header2Items: [{\n    InboundDelivery: ordem,\n    DeliveryDocumentItem: l.DeliveryDocumentItem,\n    SubItem: '0',\n    ReferenceLineID: l.ReferenceLineID,\n    Material: l.Material,\n    DocumentItemText: ('Rececao ' + p.pedido_id).slice(0, 50),\n    QuantityInEntryUnit: String(p.quantidade),\n    EntryUnit: l.EntryUnit,\n    OpenQuantity: l.OpenQuantity,\n    UnitOfMeasure: l.UnitOfMeasure,\n    Plant: l.Plant,\n    StorageLocation: l.StorageLocation,\n    StockType: '', // utilização livre\n    GoodsMovementType: '101',\n  }],\n  Header2Refs: [{}],\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000507",
+      "name": "Avaliar Rececao",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c005-0000-4000-8000-000000000508",
+              "leftValue": "={{ $json.registar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000509",
+      "name": "Registar entrada?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_GR4PO_DL_SRV/GR4PO_DL_Headers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json.cookie }}"
+            },
+            {
+              "name": "X-CSRF-Token",
+              "value": "={{ $json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -120
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000510",
+      "name": "SAP - Registar Entrada",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MMIM_MATDOC_OV_SRV/F_Mmim_Findmatdoc?$filter=PurchaseOrder%20eq%20'{{ $('Avaliar Ordem').first(0).json.ordem }}'&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -120
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000511",
+      "name": "SAP - Confirmar Entrada",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "RhHQVS50FoWD6wid",
+          "name": "SAP S/4HANA"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// O SAP pode responder 201 e trazer o erro no cabeçalho sap-message: só conta o documento criado.\n// Entrada de mercadoria (movimento 101) que não tenha sido anulada\nconst entrada = (docs) => docs.find(d => d.GoodsMovementType === '101' && !d.IsCancelled);\nconst docs = $input.first().json.body?.d?.results;\nif (!Array.isArray(docs)) throw new Error('Resposta inesperada do SAP ao confirmar a entrada');\nconst feita = entrada(docs);\nconst ordem = $('Avaliar Ordem').first().json.ordem;\nif (feita) return [{ json: { ordem, documento: feita.MaterialDocument, ano: feita.MaterialDocumentYear } }];\n\nconst r = $('SAP - Registar Entrada').first().json;\nconst motivos = new Set();\ntry { const ver = m => { if (!['success', 'info', 'warning'].includes(m.severity)) motivos.add(m.message); (m.details || []).forEach(ver); }; ver(JSON.parse(r.headers['sap-message'])); } catch {}\nif (r.body?.error?.message?.value) motivos.add(r.body.error.message.value);\n(r.body?.error?.innererror?.errordetails || []).forEach(d => motivos.add(d.message));\nif (!motivos.size) motivos.add(r.error?.message || r.error || 'sem resposta');\nthrow new Error('O SAP não registou a entrada da ordem ' + ordem + ': ' + [...motivos].join(' | ').slice(0, 400));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -120
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000512",
+      "name": "Avaliar Entrada",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: {\n  status: 'sucesso',\n  pedido_id: $('Preparar Rececao').first().json.pedido_id,\n  sap_purchase_order: r.ordem,\n  sap_material_document: r.documento + '/' + r.ano,\n  ja_recebida: r.registar === false,\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000513",
+      "name": "Preparar Resposta"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        0
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000514",
+      "name": "Responder Sucesso"
+    },
+    {
+      "parameters": {
+        "jsCode": "// O SAP fica como estava, ou a entrada é encontrada na tentativa seguinte: repetir é seguro.\nconst e = $input.first().json.error;\nconst txt = typeof e === 'string' ? e : e?.message || JSON.stringify(e ?? 'sem resposta');\nlet motivo = txt.replace(/ \\[line \\d+\\]$/, '');\ntry {\n  let r = JSON.parse(txt.replace(/^\\s*\\d{3} - /, ''));\n  if (typeof r === 'string') r = JSON.parse(r);\n  motivo = 'SAP: ' + r.error.message.value;\n} catch {}\nreturn [{ json: { message: motivo.slice(0, 500) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        240
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000515",
+      "name": "Preparar Erro"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'erro', message: $json.message } }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        240
+      ],
+      "id": "a1f0c005-0000-4000-8000-000000000516",
+      "name": "Responder Erro"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Preparar Rececao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Rececao": {
+      "main": [
+        [
+          {
+            "node": "SAP - Procurar Ordem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Procurar Ordem": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Ordem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Ordem": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ler Em Aberto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Ler Em Aberto": {
+      "main": [
+        [
+          {
+            "node": "SAP - Ler Rececoes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Ler Rececoes": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Rececao",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Rececao": {
+      "main": [
+        [
+          {
+            "node": "Registar entrada?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registar entrada?": {
+      "main": [
+        [
+          {
+            "node": "SAP - Registar Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Registar Entrada": {
+      "main": [
+        [
+          {
+            "node": "SAP - Confirmar Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SAP - Confirmar Entrada": {
+      "main": [
+        [
+          {
+            "node": "Avaliar Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar Entrada": {
+      "main": [
+        [
+          {
+            "node": "Preparar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Resposta": {
+      "main": [
+        [
+          {
+            "node": "Responder Sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Erro": {
+      "main": [
+        [
+          {
+            "node": "Responder Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "pinData": {},
+  "active": false
+}

@@ -9,7 +9,8 @@ cada workflow só guarda a referência; no n8n de quem importa é preciso escolh
 | WF1 - Registo e Sincronizacao Cliente | `POST registar-cliente` | NIF → Moloni → SAP BP → `Cliente` | nenhuma |
 | WF2 - Sincronizacao Catalogo Produtos | `GET sincronizar-catalogo` + a cada 30 min | SAP → Moloni → `Produto` | grava `moloni_product_id` no Supabase (necessário para faturar); ver "Pendentes" |
 | WF3 - Emitir Fatura-Recibo Moloni (API) | `POST emitir-fatura` | Fatura-Recibo no Moloni para uma `Fatura` já paga | **novo**; substitui o antigo "WF3 - Orquestracao Checkout e Faturacao" |
-| WF4 - Encomenda a Fornecedor | `POST encomendar-fornecedor` | cria o fornecedor (se faltar) e a nota de encomenda no Moloni, em rascunho | **novo**; ver "WF4" |
+| WF4 - Encomenda a Fornecedor | `POST encomendar-fornecedor` | cria o fornecedor (se faltar) e a nota de encomenda no Moloni, em rascunho, e a ordem de compra no SAP | **novo**; ver "WF4" |
+| WF5 - Rececao de Encomenda | `POST receber-encomenda` | regista no SAP a entrada da mercadoria de uma ordem do WF4 | **novo**; ver "WF5" |
 
 ### WF4 - Encomenda a Fornecedor
 
@@ -20,8 +21,22 @@ O gestor cria a compra no painel (`POST /api/manager/purchases`) e a API envia-a
 - O `pedido_id` vai em `your_reference`: repetir o pedido devolve a mesma encomenda.
 - A encomenda não mexe no stock. Na receção, a API dá entrada no Supabase e o WF2 acerta o Moloni.
 - O preço de compra é fictício: metade do preço de venda sem IVA.
-- **Falta a parte do SAP** (ordem de compra e entrada de mercadoria): entra depois de "Moloni aceitou?",
-  antes de "Preparar Resposta".
+- No SAP, cria um rascunho da ordem de compra, valida-o e só depois o ativa. Se algo falhar antes disso,
+  apaga o rascunho e a API regista o erro, que se pode reprocessar no painel de administração.
+- Os últimos 12 caracteres do `pedido_id` vão em `CorrespncExternalReference`: repetir o pedido encontra a mesma ordem.
+- A ordem não leva categoria de imputação. Com `K` (centro de custo), a mercadoria ia para consumo e não para o stock.
+- O fornecedor tem de ter `sap_supplier_id` no Supabase. Cada pedido leva um só artigo.
+
+### WF5 - Rececao de Encomenda
+
+O gestor carrega em "Marcar entregue" (`PATCH /api/manager/purchases/:id/receive`). Com `N8N_COMPRAS_ATIVAS=true`,
+a API chama o WF5 e **só dá entrada no Supabase depois de o SAP confirmar**; a seguir pede ao WF2 que acerte o Moloni.
+
+- A ordem é encontrada pela referência gravada pelo WF4. Uma encomenda sem ordem no SAP não pode ser recebida.
+- Regista o movimento 101 para o depósito `TG00`, com a quantidade toda. Não há receções parciais.
+- Se a ordem já tiver sido recebida, devolve o documento existente: repetir é seguro.
+- Recusa ordens com categoria de imputação (`K`), porque a mercadoria não entraria em stock.
+- O SAP só aceita a data de hoje se o período desse mês estiver aberto.
 
 Porque um WF3 novo: no antigo (1) o nó do Moloni só enviava o **primeiro** campo do formulário
 (`Object.keys(...)[0]`), (2) o pagamento ia sem IVA, (3) três nós Supabase não tinham credencial e

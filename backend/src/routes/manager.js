@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { db } from "../lib/supabase.js";
 import { badRequest, check, conflict, notFound, requireFields } from "../lib/errors.js";
 import { intervalo, ocupaAgenda, sobrepoe } from "../lib/agenda.js";
-import { enviarEncomenda } from "../lib/compras.js";
+import { acertarMoloni, enviarEncomenda, receberNoSap } from "../lib/compras.js";
 import { SELECT_MARCACAO } from "../lib/marcacoes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
@@ -146,7 +146,10 @@ router.post("/purchases", async (req, res) => {
   res.status(201).json(criado);
 });
 
-/** PATCH /api/manager/purchases/:id/receive  body: { armazem_id } -> dá entrada do stock */
+/**
+ * PATCH /api/manager/purchases/:id/receive  body: { armazem_id } -> dá entrada do stock
+ * O SAP regista primeiro. Se falhar, a compra volta a "pendente" e o stock não muda em lado nenhum.
+ */
 router.patch("/purchases/:id/receive", async (req, res) => {
   requireFields(req.body, ["armazem_id"]);
   const pedido = check(await db.from("Compra_Fornecedor").select("*").eq("pedido_id", req.params.id).maybeSingle(), "Compra_Fornecedor");
@@ -161,13 +164,24 @@ router.patch("/purchases/:id/receive", async (req, res) => {
       .select(),
     "Compra_Fornecedor"
   );
-  if (!marcado.length) throw conflict(`O pedido já está "${pedido.estado}".`);
+  if (!marcado.length) throw conflict(`O pedido já está "${pedido.estado === "pendente" ? "recebido" : pedido.estado}".`);
 
-  check(
-    await db.rpc("entrar_stock", { p_produto: pedido.id_produto, p_armazem: req.body.armazem_id, p_quantidade: pedido.quantidade_pedida }),
-    "entrar_stock"
-  );
-  res.json(marcado[0]);
+  let sap;
+  try {
+    sap = await receberNoSap(pedido.pedido_id);
+    check(
+      await db.rpc("entrar_stock", { p_produto: pedido.id_produto, p_armazem: req.body.armazem_id, p_quantidade: pedido.quantidade_pedida }),
+      "entrar_stock"
+    );
+  } catch (e) {
+    await db
+      .from("Compra_Fornecedor")
+      .update({ estado: "pendente", data_rececao: null, armazem_id: pedido.armazem_id })
+      .eq("pedido_id", pedido.pedido_id);
+    throw e;
+  }
+  acertarMoloni();
+  res.json({ ...marcado[0], sap_material_document: sap?.sap_material_document ?? null });
 });
 
 /* ---------------------------- Dashboard ---------------------------- */
