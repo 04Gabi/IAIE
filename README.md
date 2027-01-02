@@ -43,7 +43,7 @@ Na primeira vez, o Docker importa os workflows da pasta `n8n` e cria as credenci
 - **WF2** altera artigos e stock no Moloni a cada 30 minutos.
 - **WF3** emite os documentos no Moloni depois do pagamento e dá saída de stock.
 - **WF4** cria encomendas a fornecedores. Precisa também de `N8N_COMPRAS_ATIVAS=true` em `backend/.env`.
-- - **WF5** regista no SAP a receção das encomendas ("Marcar entregue"). Tem de ser publicado no n8n, tal como o WF4, e só recebe encomendas que tenham ordem de compra criada pelo WF4.
+- **WF5** regista no SAP a receção das encomendas ("Marcar entregue"). Tem de ser publicado no n8n, tal como o WF4, e só recebe encomendas que tenham ordem de compra criada pelo WF4.
 
 Um workflow publicado continua ativo da próxima vez que o Docker arrancar.
 
